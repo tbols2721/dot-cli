@@ -1,0 +1,35 @@
+# Pipeline runbook
+
+**Repository:** dot-cli  
+**Scope:** Current default branch `main`, verified against source commit `07cadb0d01b1f611ab30d2c7ea4fbf8dd9acf153` on 2027-01-01. Workflow files are the executable authority. This document explains their operation; it does not change their behavior or grant permission to run releases.
+
+## Architecture and trust boundary
+
+See [README.md](README.md), [SECURITY.md](SECURITY.md), and [design](docs/DESIGN.md). Phase 1 is a local terminal-first mock. It uses standard-library Python 3.11+ and SQLite. Local state records request metadata, a salted payload digest and mock receipt, not the raw message body. A hash is not encryption; do not use sensitive content. The private state directory is outside checkout with restrictive owner/mode checks. Input bounds, escaping, explicit consent, durable duplicate handling and a refusal of unsafe state paths are part of the contract. No real Dot transport, memory access or external message delivery exists.
+
+Two interoperability probes are separate: schema generation inventories documented Codex methods in an isolated home; the desktop probe can inspect a registered handler or prepare a human-reviewed draft URI, not open programs or send messages. They are not evidence of a real integration.
+
+## Pipeline and required checks
+
+[Offline CLI and interoperability checks](.github/workflows/probes.yml) runs on main push and PR. Required strict context `offline` on Ubuntu 24.04 (10 min); main requires PR and resolved reviews. It executes `python3 -B -m unittest discover -s tests -v`, then the exact tracked-source scan. All external Actions in these workflow definitions use full commit SHA pins. Checkout disables credential persistence; default workflow scope is contents read. The secret scan downloads Gitleaks 8.30.1 over HTTPS, validates the fixed SHA-256 archive checksum before extracting the executable, scans a Git archive of the exact tracked tree, and redacts findings completely. No uploaded artifacts, dependency auditor or separate SAST job is configured. Standard-library-only Python has no external lockfile; adding a dependency requires a reviewed lock and security coverage change.
+
+## Local reproduction
+
+```sh
+python3 -B -m unittest discover -s tests -v
+```
+
+Use synthetic fixture text and isolated temporary state, not a real assistant account. If manually testing the mock CLI, follow its documented draft/review/confirm sequence in [README.md](README.md). Verify restart, duplicate, mismatch, denial, permission and oversized-input cases. The mock delivery receipt is local; it is never a remote confirmation. Do not run an actual Codex session as a CI substitute, scrape private endpoints, use session cookies or export account state.
+
+## Delivery and credential boundaries
+
+No packaging or release/deploy workflow, schedule or provider secret is configured. The only available executable is a standalone mock; intended real commands in the README are not integration features. CI requires no owner account or API access; any supported real transport/authentication must undergo separate design, privacy/consent review and authorization. Keep state, actual conversations, user identities, credentials and logs out of Git and URLs. Follow the project's security reporting boundary. Do not turn ordinary protected merges into published releases without verified package and explicit release approval.
+
+## Change and incident procedure
+
+1. Work on an isolated branch. Review the exact diff, dependency and action changes, output scope, and affected tests. Update this document when workflow commands, permissions, required contexts, artifact names, or triggers change.
+2. Open a pull request; check the exact candidate SHA and all applicable required contexts in the Actions UI. A green check on a different commit is not evidence. Investigate failures without disabling checks, suppressing findings, widening credentials, or creating fake test results.
+3. Merge only through the normal review and branch policy. Verify post-merge workflow results for the exact new main SHA. Do not mistake a skipped publication job for a published release.
+4. If a security gate fails, preserve redacted evidence, contain any actual exposure, revoke/rotate affected credentials through the authorized service, repair the cause, and rerun the exact candidate. Scanner success is not proof of complete vulnerability coverage. Never commit private scan logs, raw credentials or actual personal data.
+
+GitHub primary references: [Actions workflow syntax](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions), [security hardening for GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions), [repository rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets). Repo-specific claims are sourced to the linked workflow and operational documentation above.
