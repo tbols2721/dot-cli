@@ -9,3 +9,7 @@ node_modules/
 dist/
 coverage/
 .local/
+
+__pycache__/
+*.py[cod]
+*.sqlite3-*
