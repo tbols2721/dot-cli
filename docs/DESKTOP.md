@@ -31,3 +31,9 @@ Do not read session tokens, browser cookies, desktop private databases or servic
 - [Message your dot](https://learn.chatgpt.com/docs/dots/channels)
 - [Connect computers and apps to your dot](https://learn.chatgpt.com/docs/dots/computers-and-apps)
 - [Codex app-server migration guidance](https://learn.chatgpt.com/docs/mcp-server)
+
+## Probe results: installed CLI protocol
+
+The documented `codex app-server generate-json-schema` command was run in an isolated temporary home (no session credentials) using Codex CLI 0.179.0. It emitted 333 JSON schema files, including the four message-direction schemas. The inventory recorded 110 client request methods, one client notification, ten server requests, and 88 server notifications. Known thread/turn and approval methods were present. No method identifier matched the lexical pattern for "dot". This is a limited observation of the exported Codex protocol, not proof about undocumented managed services.
+
+The independent utilities in `tools/` reproduce the schema inventory or inspect the registered desktop protocol handler. They expose only a version, schema file digests, validated method names and capabilities; they do not inspect personal messages, session credentials, network traffic, private endpoints or desktop databases.
