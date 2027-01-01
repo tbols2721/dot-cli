@@ -61,20 +61,46 @@ def private(path, directory):
         raise UserError("State path is not a private user-owned directory/file.")
 
 
+def trusted_state_chain(path):
+    """Check each directory before descending; never follow symlink ancestors.
+
+    A different local UID must not be able to rename a validated directory.
+    Root-owned sticky directories (such as /tmp) protect their root/current-user
+    owned children. Root and the current UID are trusted, not other local users.
+    """
+    if not path.is_absolute() or ".." in path.parts:
+        raise UserError("XDG_STATE_HOME must be absolute without parent traversal.")
+    uid = os.getuid()
+    for directory in (*reversed(path.parents), path):
+        try:
+            info = directory.lstat()
+        except FileNotFoundError:
+            # Only create under an already validated ancestor. An untrusted
+            # process racing creation under a sticky directory cannot pass the
+            # subsequent owner/type validation.
+            try:
+                directory.mkdir(mode=0o700)
+            except FileExistsError:
+                pass
+            info = directory.lstat()
+        sticky_root = info.st_uid == 0 and bool(info.st_mode & stat.S_ISVTX)
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, uid)
+                or (info.st_mode & 0o022 and not sticky_root)):
+            raise UserError("State ancestors must be trusted directories, not symlinks or writable by others.")
+        # A .git file as used by worktrees also counts; do not follow links.
+        if os.path.lexists(directory / ".git"):
+            raise UserError("State must be outside Git checkouts.")
+
+
 def connect():
     root = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-    if not root.is_absolute():
-        raise UserError("XDG_STATE_HOME must be absolute.")
-    path = root / "dot-cli"
-    resolved = path.resolve()
-    if any((p / ".git").exists() for p in (resolved, *resolved.parents)):
-        raise UserError("State must be outside Git checkouts.")
     os.umask(0o077)
-    root.mkdir(parents=True, mode=0o700, exist_ok=True)
+    trusted_state_chain(root)
     info = root.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+    if info.st_uid != os.getuid() or info.st_mode & 0o022:
         raise UserError("XDG state root must be owned by the user and not writable by others.")
-    path.mkdir(mode=0o700, exist_ok=True)
+    path = root / "dot-cli"
+    trusted_state_chain(path)
     private(path, True)
     db = path / "requests.sqlite3"
     fd = os.open(db, os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600)

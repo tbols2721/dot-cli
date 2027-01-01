@@ -59,6 +59,9 @@ State is stored under `$XDG_STATE_HOME/dot-cli` (default
 `~/.local/state/dot-cli`), outside Git checkouts. The private directory and
 SQLite database require mode 0700 and 0600, respectively, and user ownership.
 A custom state root must be absolute, user-owned, and not writable by others.
+Every ancestor must be owned by root or the current user and must not be
+writable by others (root-owned sticky directories such as /tmp are permitted).
+Symlink ancestors and parent traversal are rejected.
 
 The prototype uses Python's standard library and SQLite, rather than the
 planned TypeScript SDK adapter, because repository probes already use Python

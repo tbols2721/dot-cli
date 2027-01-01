@@ -102,3 +102,58 @@ class MockTests(unittest.TestCase):
         (self.root / ".git").mkdir()
         self.call("tasks", success=False)
         self.assertFalse((self.root / "dot-cli").exists())
+
+    def test_untrusted_ancestor_rejected_before_creating_database(self):
+        for mode in (0o777, 0o770):
+            unsafe = self.root / f"ancestor-{mode:o}"
+            unsafe.mkdir()
+            unsafe.chmod(mode)
+            child = unsafe / "owned-state"
+            child.mkdir(mode=0o700)
+            self.env["XDG_STATE_HOME"] = str(child)
+            self.call("tasks", success=False)
+            self.assertFalse((child / "dot-cli").exists())
+
+    def test_symlink_ancestor_and_traversal_rejected(self):
+        actual = self.root / "actual"
+        actual.mkdir(mode=0o700)
+        alias = self.root / "alias"
+        alias.symlink_to(actual, target_is_directory=True)
+        self.env["XDG_STATE_HOME"] = str(alias / "state")
+        self.call("tasks", success=False)
+        self.assertFalse((actual / "state").exists())
+        self.env["XDG_STATE_HOME"] = str(actual / ".." / "state")
+        self.call("tasks", success=False)
+        self.assertFalse((self.root / "state").exists())
+
+    def test_no_follow_if_create_races_symlink(self):
+        # Simulate a competing path creation during mkdir. Only the synthetic
+        # filesystem is touched; no timing-dependent test or second UID needed.
+        from unittest.mock import patch
+        from dot_cli.__main__ import trusted_state_chain, UserError
+        target = self.root / "target"
+        target.mkdir(mode=0o700)
+        raced = self.root / "raced"
+        original = Path.mkdir
+
+        def create_or_race(path, *args, **kwargs):
+            if path == raced:
+                path.symlink_to(target, target_is_directory=True)
+                raise FileExistsError
+            return original(path, *args, **kwargs)
+
+        with patch.object(Path, "mkdir", create_or_race):
+            with self.assertRaises(UserError):
+                trusted_state_chain(raced / "state")
+        self.assertFalse((target / "state").exists())
+
+    def test_concurrent_initialization_on_sticky_tmp(self):
+        # TemporaryDirectory on Linux normally resides below root-owned /tmp.
+        cmd = [sys.executable, str(CLI), "--json", "tasks"]
+        children = [subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                     env=self.env) for _ in range(3)]
+        for child in children:
+            out, err = child.communicate(timeout=10)
+            self.assertEqual(child.returncode, 0, err)
+            self.assertEqual(json.loads(out)["requests"], [])
+        self.assertEqual((self.root / "dot-cli").stat().st_mode & 0o777, 0o700)
