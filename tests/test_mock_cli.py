@@ -60,11 +60,12 @@ class MockTests(unittest.TestCase):
     def test_rollback_after_process_crash(self):
         rid = self.draft()["id"]
         db = self.root / "dot-cli/requests.sqlite3"
-        subprocess.run([sys.executable, "-c",
+        crashed = subprocess.run([sys.executable, "-c",
                         "import os,sqlite3,sys;c=sqlite3.connect(sys.argv[1]);"
                         "c.execute('BEGIN IMMEDIATE');"
                         "c.execute(\"UPDATE requests SET state='mock_sent',receipt='synthetic-receipt'\");os._exit(9)",
-                        str(db)], check=False)
+                        str(db)], check=False, timeout=10)
+        self.assertEqual(crashed.returncode, 9)
         self.assertEqual(self.call("show", rid)["state"], "draft")
         self.assertEqual(self.call("send", rid, "--confirm", body=b"synthetic request")["state"], "mock_sent")
 
