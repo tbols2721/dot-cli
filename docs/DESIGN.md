@@ -1,32 +1,35 @@
-# Baldwin CLI: architecture and phased delivery
+# Dot CLI: architecture and phased delivery
 
 **Draft 0.1 | 2027-01-01 | Design only**
 
 ## 1. Objective
 
-One terminal interface for a personal assistant and coding agent. The primary experience is a continuation of an existing ChatGPT Dot, including relevant context and ongoing work where the supported channel permits it. The second experience is structured handoff to Codex, with local workspaces, progress, results and approvals.
+One terminal interface for a personal assistant and coding agent. The primary experience is a continuation of an existing ChatGPT dot, including relevant context and ongoing work where the supported channel permits it. The second experience is structured handoff to Codex, with local workspaces, progress, results and approvals.
 
-This distinction is critical: a new API agent with a similar prompt is not the same Dot. An open-source Codex harness cannot confer access to a managed personal assistant, its memory, or its connected accounts.
+This distinction is critical: a new API agent with a similar prompt is not the same dot. An open-source Codex harness cannot confer access to a managed personal assistant, its memory, or its connected accounts.
 
 ## 2. Feasibility and integration choices
 
 | Route | What it can provide | Status |
 |---|---|---|
-| Official Dot API | A direct terminal-native connection to the existing assistant | No documented public personal-Dot messaging API identified in the reviewed sources. Do not invent one. |
-| Dot email | Owner-authenticated messages and replies on a supported contact channel; existing Dot identity and context | Best first supported-channel candidate. Availability, sender identity, reply behavior and latency must be verified on an authorized account. |
-| Dot Slack DM | Existing Dot conversation in an authorized Slack channel | Optional later adapter only if official API permits the owner's messaging workflow. Do not impersonate an owner through a bot account. |
-| Codex SDK/app-server | Local Codex threads, streamed work, approvals and interruption | Documented independent coding integration. Does not expose Dot memory. |
+| Official dot API | A direct terminal-native connection to the existing assistant | No documented public personal-Dot messaging API identified in the reviewed sources. Do not invent one. |
+| dot email | Owner-authenticated messages and replies on a supported contact channel; existing dot identity and context | Best first supported-channel candidate. Availability, sender identity, reply behavior and latency must be verified on an authorized account. |
+| dot Slack DM | Existing Dot conversation in an authorized Slack channel | Optional later adapter only if official API permits the owner's messaging workflow. Do not impersonate an owner through a bot account. |
+| Codex SDK/app-server | Local Codex threads, streamed work, approvals and interruption | Documented independent coding integration. Does not expose dot memory. |
 | New API assistant | Separate assistant with application-owned context and billing | Optional distinct future mode, labeled clearly; not a silent replacement. |
 
-OpenAI documents that supported contact methods reach the same Dot, but conversation histories remain channel-specific and sharing protections still apply. Email requests must originate from the owner's verified account. The CLI will not obtain ChatGPT session cookies, reverse-engineer private endpoints, scrape private chats, extract credentials, or bypass approval systems.
+OpenAI documents that supported contact methods reach the same dot, but conversation histories remain channel-specific and sharing protections still apply. Email requests must originate from the owner's verified account. The CLI will not obtain ChatGPT session cookies, reverse-engineer private endpoints, scrape private chats, extract credentials, or bypass approval systems.
 
 Use a user-configured official mail-provider API with OAuth (or another provider's supported owner-authenticated submission mechanism) for the initial transport. No mailbox-wide import. First prove the intended account can send a harmless request, receive an authenticated reply and correlate it to the original request. The owner must authorize the live test and the chosen credential flow. If transport fails, the UI must report that it is disconnected, not switch identities.
 
 ## 3. User experience
 
+A profile contains a user-selected display label, channel capabilities, and references to credentials. No identity, account, provider-specific ID, machine, or dot name is hard-coded. Support multiple profiles with strict isolation. The transport and coding adapter contracts are independent. Avoid coupling core state to any mail provider, operating system, TUI library or particular Codex version. Only the adapter may depend on a provider-specific SDK. Use the official product terms: ChatGPT, dot (a personal assistant), Codex, ChatGPT desktop app, Work, MCP and plugin. Dot CLI is an independent project name.
+
+
 - **Chat:** terminal-native scrollback, multiline editing, markdown rendered without dangerous terminal control codes, keyboard shortcuts, search and explicit copy.
 - **Requests:** durable IDs, draft/send distinction, pending/accepted/unknown/delivered/replied states, cancellation only where supported, explicit retry on uncertain delivery.
-- **Work:** handoff drafts, workspace and file selection, task progress, links to source artifacts, explicit distinction between remote Dot replies and local Codex messages.
+- **Work:** handoff drafts, workspace and file selection, task progress, links to source artifacts, explicit distinction between remote dot replies and local Codex messages.
 - **Approvals:** surface original approval links or documented Codex approval requests. Never approve on the user's behalf; never imply that a mail message can authorize a privileged action.
 - **Pipelines:** optionally pipe text into a draft; review exact recipient and payload before transmission. Machine-readable JSONL output for scripts, with plain text output for humans. Stdin is content, not executable shell instructions.
 - **Local-first:** no default cloud backend operated by this project; no telemetry. Preserve the user's choice of official authentication and sandbox.
@@ -34,14 +37,14 @@ Use a user-configured official mail-provider API with OAuth (or another provider
 Examples (design targets only):
 
 ```sh
-git diff --stat | baldwin draft --subject "Review these changes"
-baldwin ask --wait "Summarize my open tasks"
-baldwin follow 01EXAMPLE
-baldwin handoff --repo . --plan "Add regression tests; do not merge"
-baldwin status --json
+git diff --stat | dot-cli draft --subject "Review these changes"
+dot-cli ask --wait "Summarize my open tasks"
+dot-cli follow 01EXAMPLE
+dot-cli handoff --repo . --plan "Add regression tests; do not merge"
+dot-cli status --json
 ```
 
-Human-facing output distinguishes "queued locally", "submitted to transport", "reply received" and "work verified". A transport acceptance receipt is not evidence that the Dot performed any action.
+Human-facing output distinguishes "queued locally", "submitted to transport", "reply received" and "work verified". A transport acceptance receipt is not evidence that the dot performed any action.
 
 ## 4. Architecture
 
@@ -56,7 +59,7 @@ Human-facing output distinguishes "queued locally", "submitted to transport", "r
              +------+-------------+-----+
                     |             |
           +---------v------+  +---v------------------+
-          | Dot transport  |  | Codex adapter         |
+          | dot transport  |  | Codex adapter         |
           | mock / email   |  | SDK or app-server     |
           +---------+------+  +---+------------------+
                     |             |
@@ -90,11 +93,15 @@ Use versioned, bounded JSON records: request_id, transport_id, event type, times
 
 ### Codex integration
 
-1. Standalone `baldwin` sends reviewed requests, receives replies, and optionally prepares a local task.
-2. Codex SDK executes a user-approved handoff in a selected workspace with existing sandbox and approval policies; no automatic execution of text from the Dot.
-3. Add a minimal local MCP server that exposes read-only request status and a **draft** handoff tool. Sending a request must be confirmed explicitly in the trusted client. MCP is a tool interface for Codex, not a personal Dot API.
+1. Standalone `dot-cli` sends reviewed requests, receives replies, and optionally prepares a local task.
+2. Codex SDK executes a user-approved handoff in a selected workspace with existing sandbox and approval policies; no automatic execution of text from the dot.
+3. Add a minimal local MCP server that exposes read-only request status and a **draft** handoff tool. Sending a request must be confirmed explicitly in the trusted client. MCP is a tool interface for Codex, not a personal dot API.
 4. Consider a Codex plugin or upstream-compatible UI integration only after contract tests pass. Use a small feature branch and documented extension points; avoid increasing the long-term merge burden of a custom Codex fork.
-5. If a future official Dot API becomes available, implement a new transport behind the same interface after reviewing its documented scopes.
+5. If a future official dot API becomes available, implement a new transport behind the same interface after reviewing its documented scopes.
+
+## Desktop integration
+
+See [desktop integration feasibility](DESKTOP.md). Prefer documented application deep links and local plugin/MCP support for human-reviewed Codex handoffs. This does not establish a Dot messaging API. A desktop adapter must accurately advertise its supported capabilities and never silently fall back to a separate identity.
 
 ## 5. Trust and operational boundaries
 
@@ -102,10 +109,10 @@ Use versioned, bounded JSON records: request_id, transport_id, event type, times
 - A network message is untrusted input, including a message from a legitimate assistant. No remote response executes a local command, writes a file, sends mail, changes a repository or grants access automatically.
 - Require user confirmation for outbound messages, file attachments, worktree paths and execution. Preserve provider-native approvals; never auto-approve.
 - Bind any optional local service to a user-owned Unix socket, restrictive permissions, and peer identity; no default listening TCP port.
-- Limit recipient to the user's verified Dot contact. Reject CC/BCC and unexpected forwarding. Verify reply provenance using provider-supported authentication signals and exact thread correlation. Authentication failures are quarantined, not rendered as trusted results.
+- Limit recipient to the user's verified dot contact. Reject CC/BCC and unexpected forwarding. Verify reply provenance using provider-supported authentication signals and exact thread correlation. Authentication failures are quarantined, not rendered as trusted results.
 - Redact secrets and PII in diagnostics; no remote crash reports or broad mailbox reads.
 - Make destructive local operations separate and reversible when possible. No background daemon that executes arbitrary requests. Respect provider limits and quotas; expose unknown and not-supported states.
-- Separate Dot subscription entitlements from Codex and developer API billing. The client must not claim included usage or silently use a paid API.
+- Separate dot subscription entitlements from Codex and developer API billing. The client must not claim included usage or silently use a paid API.
 - Public repository contains only source, documentation and synthetic fixtures. No owner-specific email address, machine paths, repo state, conversations or credentials.
 
 ## 6. Milestones and decision gates
@@ -120,7 +127,7 @@ Use versioned, bounded JSON records: request_id, transport_id, event type, times
 | 5 (public beta) | Reproducible Linux x86_64/ARM64 packages, documented install/uninstall; optional macOS | Independent review, CI on both architectures, no high-severity blockers, dependency and secret scans, integrity checks, no real user data. |
 | 6 (later) | Optional native UI/plugin and officially supported new transport | Only after stable identity, latency, protocol compatibility and safety evidence. |
 
-Estimated engineering order, not a promise: mock CLI first, real channel feasibility next, then TUI and Codex integration. A supported direct Dot API would remove mail-specific latency, but must be an actual documented and authorized capability.
+Estimated engineering order, not a promise: mock CLI first, real channel and desktop feasibility next, then TUI and Codex integration. A supported direct dot API would remove mail-specific latency, but must be an actual documented and authorized capability.
 
 ## 7. Acceptance tests
 
@@ -139,7 +146,7 @@ Document assumptions, protocol versions, threat model and limitations. Open issu
 
 ## 9. Primary sources
 
-- [OpenAI: Message your dot](https://learn.chatgpt.com/docs/dots/channels) (official contact methods, same Dot identity, owner-authenticated email).
+- [OpenAI: Message your dot](https://learn.chatgpt.com/docs/dots/channels) (official contact methods, same dot identity, owner-authenticated email).
 - [OpenAI: Connect computers and apps to your dot](https://learn.chatgpt.com/docs/dots/computers-and-apps) (connected computers and Codex tasks).
 - [OpenAI: Codex as a platform](https://developers.openai.com/blog/codex-as-a-platform) (open harness, SDK, app-server, scope boundaries).
 - [OpenAI: Build an MCP server](https://developers.openai.com/plugins/build/mcp-server) (tool interfaces and authentication).
