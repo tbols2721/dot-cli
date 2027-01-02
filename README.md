@@ -107,7 +107,10 @@ C++20 prototypes implement the same **local manual** wire protocol, not
 a direct or automatic messaging API. See [common conformance, native
 measurements and tradeoffs](docs/NATIVE-EXPERIMENTS.md). These are source
 experiments, not released replacement clients. A separate experimental
-Blood investigation remains subject to its compiler and syscall safety gate.
+Blood investigation has a verified dual-architecture synthetic state model,
+not a working local handoff. See [exact experiment evidence and remaining
+safety gates](experiments/blood/BLOOD-POC.md). No Blood compiler runs in
+ordinary CI or on the owner computer.
 
 ## Interoperability probes (available)
 
