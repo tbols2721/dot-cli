@@ -1,0 +1,17 @@
+# Changelog
+
+## Unreleased
+
+- Add a local manual file handoff POC: explicit reviewed request submission,
+  one-request read, correlated reply, bounded follow and denial.
+- Keep the offline mock distinct; report actual capabilities without opening
+  local state. No automatic wake, network, credential access or account history.
+- Add strict envelope, path, concurrency, duplicate and terminal-output
+  tests. Clarify local body retention, recovery and official integration
+  limits in the CLI and pipeline documentation.
+
+## Existing baseline (54436ad)
+
+- Metadata-only mock with review/confirmation and SQLite receipts.
+- Read-only documented Codex protocol and desktop interoperability probes.
+- Offline CI with pinned checkout and checksum-verified source secret scan.

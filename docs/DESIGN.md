@@ -1,6 +1,6 @@
 # Dot CLI: architecture and phased delivery
 
-**Draft 0.1 | 2027-01-01 | Design only**
+**Draft 0.2 | 2027-01-01 | Architecture; local manual POC implemented separately**
 
 ## 1. Objective
 
@@ -13,6 +13,7 @@ This distinction is critical: a new API agent with a similar prompt is not the s
 | Route | What it can provide | Status |
 |---|---|---|
 | Official dot API | A direct terminal-native connection to the existing assistant | No documented public personal-Dot messaging API identified in the reviewed sources. Do not invent one. |
+| Local manual file handoff | Owner-directed ChatGPT read/reply on a connected computer | Implemented offline POC; no automatic wake or authenticated reply. See [local protocol](LOCAL-HANDOFF.md). |
 | dot email | Owner-authenticated messages and replies on a supported contact channel; existing dot identity and context | Best first supported-channel candidate. Availability, sender identity, reply behavior and latency must be verified on an authorized account. |
 | dot Slack DM | Existing Dot conversation in an authorized Slack channel | Optional later adapter only if official API permits the owner's messaging workflow. Do not impersonate an owner through a bot account. |
 | Codex SDK/app-server | Local Codex threads, streamed work, approvals and interruption | Documented independent coding integration. Does not expose dot memory. |
@@ -60,7 +61,7 @@ Human-facing output distinguishes "queued locally", "submitted to transport", "r
                     |             |
           +---------v------+  +---v------------------+
           | dot transport  |  | Codex adapter         |
-          | mock / email   |  | SDK or app-server     |
+          | mock / manual / email |  | SDK or app-server     |
           +---------+------+  +---+------------------+
                     |             |
        Supported Dot channel    Local Codex process
@@ -85,7 +86,7 @@ Core modules:
 - `cli/`, `tui/`: input/output, previews, accessibility and safe text rendering.
 - `tests/`: synthetic transport contracts, malformed responses, interrupted transactions, security and protocol compatibility.
 
-Store configuration outside the repository using XDG directories (Linux). Store tokens in an approved system credential store, never in command-line arguments, stdout, logs or SQLite. Use restrictive permissions and an explicit permission error if secure storage is unavailable; do not fall back to plaintext secrets.
+Store configuration outside the repository using XDG directories (Linux); the manual POC instead requires the explicit path of a private inbox. Store tokens in an approved system credential store, never in command-line arguments, stdout, logs or SQLite. Use restrictive permissions and an explicit permission error if secure storage is unavailable; do not fall back to plaintext secrets.
 
 ### Event contract
 
@@ -142,7 +143,7 @@ Estimated engineering order, not a promise: mock CLI first, real channel and des
 
 ## 8. Public engineering decisions
 
-Document assumptions, protocol versions, threat model and limitations. Open issues for milestones and use small reviewed pull requests. The first public commit contains design only. Pick a project license before soliciting external contributions. Do not use OpenAI branding to imply endorsement.
+Document assumptions, protocol versions, threat model and limitations. Open issues for milestones and use small reviewed pull requests. The first public commit contained design only. The mock and manual POC do not establish a direct networked assistant transport. Pick a project license before soliciting external contributions. Do not use OpenAI branding to imply endorsement.
 
 ## 9. Primary sources
 

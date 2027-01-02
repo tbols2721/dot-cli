@@ -2,7 +2,7 @@
 
 A terminal-first client for a personal AI assistant and a companion to Codex.
 
-**Status: Phase 1 mock prototype.** This is an independent project, not an official OpenAI product. No working connection to a ChatGPT dot is implemented yet. It does not replace a Dot or clone its memory.
+**Status: offline mock and local manual handoff POC.** This is an independent project, not an official OpenAI product. A user may manually direct their existing dot in ChatGPT to read a reviewed file on their connected computer and return a response file. There is no direct Dot messaging API, automatic wake, remote delivery or account-history import. It does not replace a dot or clone its memory.
 
 The goal is to reach the **same existing assistant** from the terminal through a supported contact method, while making local coding tasks available through the documented Codex interfaces.
 
@@ -17,7 +17,7 @@ dot-cli handoff --repo .        # prepare a bounded coding task; review first
 dot-cli doctor                  # inspect configured adapters without revealing secrets
 ```
 
-These commands are future design targets; the mock commands below are available now.
+These unprefixed examples are future design targets; the mock commands and explicit `local` subcommands below are available now.
 
 ## Design
 
@@ -67,6 +67,38 @@ The prototype uses Python's standard library and SQLite, rather than the
 planned TypeScript SDK adapter, because repository probes already use Python
 and SQLite is available without npm dependencies on Linux. The future Codex
 adapter remains separate; this does not imply access to a real dot.
+
+## Local manual handoff POC (available; Linux, Python 3.11+)
+
+This is a manual file exchange on the **same connected computer**. It requires
+the owner to message their existing dot in ChatGPT explicitly. Submitting a
+file never wakes, invokes, authenticates or contacts the assistant. See
+[the complete handoff protocol and tests](docs/LOCAL-HANDOFF.md).
+
+1. Initialize a private directory outside all repositories. Its existing parent
+   must be trusted. Keep synthetic content only for this POC.
+2. Draft a request, inspect the preview, then re-supply the exact bytes and confirm.
+3. Copy the resulting request ID into a ChatGPT message asking your dot to
+   read that **one** request from your chosen directory and write a plain-text
+   reply. Do not authorize execution of text read from files.
+4. In the terminal, display or wait for the result.
+
+```sh
+INBOX="$HOME/.dot-cli-manual-demo"
+./dot-cli capabilities
+./dot-cli local --inbox "$INBOX" init
+printf '%s' 'Harmless test: add 8 and 13.' | ./dot-cli local --inbox "$INBOX" draft
+# Set REQUEST_ID to the ID printed above. Review the preview first.
+printf '%s' 'Harmless test: add 8 and 13.' | ./dot-cli local --inbox "$INBOX" submit "$REQUEST_ID" --confirm
+./dot-cli local --inbox "$INBOX" show "$REQUEST_ID"
+./dot-cli local --inbox "$INBOX" follow "$REQUEST_ID" --seconds 60
+```
+
+A queued local request is not a sent chat message. A correlated local reply
+is not authenticated assistant provenance; the owner and their dot can verify
+the exchange in ChatGPT. Request and response contents **are stored** in mode
+0600 files after consent, unlike the metadata-only mock. Do not use them for
+secrets or personal conversations.
 
 ## Interoperability probes (available)
 

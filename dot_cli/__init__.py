@@ -1,1 +1,1 @@
-"""Independent, mock-only Dot CLI."""
+"""Independent mock and local manual handoff Dot CLI."""
