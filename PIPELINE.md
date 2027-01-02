@@ -36,7 +36,13 @@ See [actual scope and limits](experiments/blood/BLOOD-POC.md).
 python3 -B -m unittest discover -s tests -v
 ```
 
-Use synthetic fixture text and isolated temporary state, not a real assistant account. If manually testing the mock CLI, follow its documented draft/review/confirm sequence in [README.md](README.md). Verify restart, duplicate, mismatch, denial, permission and oversized-input cases. The mock delivery receipt is local; it is never a remote confirmation. Do not run an actual Codex session as a CI substitute, scrape private endpoints, use session cookies or export account state.
+Use synthetic fixture text and isolated temporary state, not a real assistant account.
+The new Python selected email adapter is exercised by the same offline
+unit discovery (actual CLI synthetic drafts, local exports and selected
+reply imports). No SMTP, provider, mailbox, credentials, client
+execution or network is required; test evidence is not live delivery.
+See [mail adapter](docs/MAIL-ADAPTER.md) and
+[production promotion criteria](docs/PRODUCTION-ROADMAP.md). If manually testing the mock CLI, follow its documented draft/review/confirm sequence in [README.md](README.md). Verify restart, duplicate, mismatch, denial, permission and oversized-input cases. The mock delivery receipt is local; it is never a remote confirmation. Do not run an actual Codex session as a CI substitute, scrape private endpoints, use session cookies or export account state.
 
 ## Delivery and credential boundaries
 

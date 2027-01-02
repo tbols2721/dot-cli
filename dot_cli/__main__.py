@@ -205,11 +205,28 @@ def main():
         sub.add_parser(command)
     from . import local
     local.add_parser(sub)
+    from . import mail
+    mail.add_parser(sub)
     sub.add_parser("capabilities", help="report supported local features without opening any state")
     args = parser.parse_args()
     if args.command == "capabilities":
         print(json.dumps(local.capabilities(), ensure_ascii=True, indent=None if args.json else 2))
         return 0
+    if args.command == "mail":
+        try:
+            result = mail.invoke(args, payload)
+            if isinstance(result, bytes):
+                sys.stdout.buffer.write(result)
+                return 0
+        except (UserError, local.LocalError, mail.MailError, OSError, ValueError,
+                TypeError, RecursionError, OverflowError) as exc:
+            msg = str(exc) if isinstance(exc, (UserError, local.LocalError, mail.MailError)) else "Mail draft/import error; check the input and private outbox."
+            print(json.dumps({"error": msg, "transport": mail.TRANSPORT}) if args.json else msg, file=sys.stderr)
+            return 1
+        if not args.json:
+            print("MAIL DRAFT/SELECTED IMPORT ONLY — no send, mailbox access or authenticated reply")
+        print(json.dumps(result, ensure_ascii=True, indent=None if args.json else 2))
+        return 2 if args.mail_action == "follow" and result["state"] == "prepared_not_sent" else 0
     if args.command == "local":
         try:
             if args.local_action in ("submit", "reply") and not args.confirm:
