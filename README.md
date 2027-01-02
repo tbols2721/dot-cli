@@ -106,7 +106,10 @@ The original Python CLI remains the reference. Independent Rust, C17 and
 C++20 prototypes implement the same **local manual** wire protocol, not
 a direct or automatic messaging API. See [common conformance, native
 measurements and tradeoffs](docs/NATIVE-EXPERIMENTS.md). These are source
-experiments, not released replacement clients. A separate experimental
+experiments, not released replacement clients. The [assembly/C hybrid](prototypes/assembly/README.md)
+implements an actual native value-only decision core for x86-64 and AArch64,
+with the independently reviewed C primitive adapter; it is not a pure-assembly
+parser, a separate direct API or a released executable. A separate experimental
 Blood investigation has a verified dual-architecture synthetic state model,
 not a working local handoff. See [exact experiment evidence and remaining
 safety gates](experiments/blood/BLOOD-POC.md). No Blood compiler runs in

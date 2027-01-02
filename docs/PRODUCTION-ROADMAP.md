@@ -3,8 +3,10 @@
 Status: design gate, not a production release. The published Python local
 manual handoff is the reference; Rust, C and C++ have passed the documented
 local protocol prototype tests. Blood has a separate finite in-memory
-experiment, not real inbox handling. Assembly aims at a separately reviewed
-native state core on both Linux x86-64 and AArch64. No one may substitute a
+experiment, not real inbox handling. The reviewed x86-64 and AArch64
+assembly decision cores with a C primitive adapter are now retained in
+main at c77ab68; see [actual native evidence](../prototypes/assembly/README.md).
+No installable native package or transport parity follows. No one may substitute a
 demo, skipped test or language wrapper for claimed complete functionality.
 
 ## Scope and decision records
@@ -90,8 +92,9 @@ the initial common groups.
 
 ## Internal ABI and ownership
 
-Assembly lead will freeze a shared header with the exact enum/bitmask
-values and independent exhaustive truth-table test. Agreed signature:
+Assembly has a reviewed [shared header](../prototypes/assembly/decision.h)
+with exact enum/bitmask values and an independent executable truth-table
+test. The value-only signature is:
 `uint32_t dot_decide_v1(uint32_t action, uint32_t state, uint32_t proof_flags)`.
 The values represent only the current validated envelope presence and
 facts established by the trusted storage/parser frontend, not raw user
@@ -138,7 +141,7 @@ and failure tests are established.
 | C | Compiler warning-as-error, native debug/optimized, ASan/UBSan, independent static review and failure tests | Pin distribution Jansson/OpenSSL versions; explicit ownership/cleanup, no custom crypto; SBOM and license notices | Native local prototype verified |
 | C++ | Matching native targets and sanitizer/failure matrix, RAII lifecycle tests | Same dependencies and explicit exception/ownership boundaries, no allocation across ABI | Native local prototype verified |
 | Blood/C hybrid | Separate trusted pinned compiler containment; check/lint and actual native full contract and FFI tests | Review generated header, exact architecture/calling convention, adapter sanitizer/provenance; compiler remains pre-alpha | Finite synthetic model only; no real file/digest ABI |
-| Assembly/C hybrid | Actual x86-64 and AArch64 debug/native harness, exhaustive core oracle and full filesystem conformance | Frozen integer ABI, symbol/disassembly review and caller/callee preservation; C adapter owns memory/FDs | New implementation pending |
+| Assembly/C hybrid | Actual x86-64 and AArch64 debug/native harness, exhaustive core oracle and full filesystem conformance | Frozen integer ABI, symbol/disassembly review and caller/callee preservation; C adapter owns memory/FDs | Source merged; both native ISA cores and local v1 adapter exercised, separate production/package/transport gates outstanding |
 
 Build instructions, exact commands, tool versions and observed
 prototype results currently live in each prototype README and
