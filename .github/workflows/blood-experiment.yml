@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   experimental:
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -31,33 +31,10 @@ jobs:
           set -euo pipefail
           case "$(uname -m):$ARCH" in x86_64:linux-x86_64|aarch64:linux-arm64) ;; *) exit 1;; esac
           work=$(mktemp -d /tmp/blood-poc.XXXXXXXX)
-          trap 'sudo rm -rf -- "$work"' EXIT
+          trap 'rm -f -- "$work/archive"; rmdir -- "$work"' EXIT
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 536870912 --max-time 120 "https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-$ARCH.tar.gz" -o "$work/archive"
-          python3 -I experiments/blood/ci/extract.py "$work/archive" "$work/toolchain" "$DIGEST"
-          rm -- "$work/archive"
-          mkdir "$work/home" "$work/project" "$work/reference"
-          cp experiments/blood/src/{package.blood,main.blood,model.blood} "$work/project/"
-          cp experiments/blood/tests/test_experimental.py "$work/test.py"
-          cp experiments/blood/tests/test_model.py "$work/model-test.py"
-          cp -r dot_cli "$work/reference/"
-          sudo chown -R nobody:nogroup "$work"
-          # No credentials in child environment, no network, different UID
-          # and PID namespace. No fallback if namespace isolation is unavailable.
-          sudo unshare --net --mount --pid --fork --mount-proc \
-            runuser -u nobody -- env -i HOME="$work/home" PATH="/usr/bin:/bin" LC_ALL=C WORK="$work" \
-            /bin/bash -c '
-              set -euo pipefail
-              ulimit -c 0
-              ulimit -f 262144
-              cd "$WORK/project"
-              compiler="$WORK/toolchain/blood"
-              version=$(timeout 30 "$compiler" --version)
-              printf "%s\n" "$version"
-              [[ "$version" =~ (^|[[:space:]])0\.0\.19($|[[:space:]]) ]]
-              timeout 120 "$compiler" check
-              timeout 120 "$compiler" test
-              timeout 120 "$compiler" lint
-              timeout 120 "$compiler" build dotcli.main -o "$WORK/dot-cli"
-              python3 -B "$WORK/test.py" "$WORK/dot-cli"
-              python3 -B "$WORK/model-test.py" "$WORK/reference" --binary "$WORK/dot-cli"
-            '
+          python3 -B experiments/blood/tests/test_archive.py
+          python3 -B experiments/blood/tests/test_supervisor.py
+          python3 -B experiments/blood/tests/test_strict_output.py
+          python3 -B experiments/blood/tests/test_binary_validator.py
+          python3 -B experiments/blood/ci/run_container.py "$work/archive" "$ARCH" "$DIGEST"

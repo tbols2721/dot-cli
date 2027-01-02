@@ -6,6 +6,9 @@ import subprocess
 import sys
 import tempfile
 
+
+from strict_output import strict_json
+
 binary = str(Path(sys.argv[1]).resolve(strict=True))
 capabilities = {
     "schema": 1, "mock": False, "local_manual": False,
@@ -19,10 +22,10 @@ with tempfile.TemporaryDirectory() as temp:
     env = {"PATH": "/usr/bin:/bin", "HOME": temp, "LC_ALL": "C"}
     def run(args, body=b""):
         return subprocess.run([binary, *args], cwd=root, env=env, input=body,
-                              capture_output=True, timeout=5, check=False)
+                              capture_output=True, timeout=25, check=False)
     result = run(["--json", "capabilities"])
     assert result.returncode == 0 and not result.stderr
-    assert json.loads(result.stdout) == capabilities
+    assert strict_json(result.stdout) == capabilities
     # Reject every reference local operation; no input body must be echoed or
     # file opened/created even when given hostile-looking path components.
     ident = "01234567-89ab-4def-8123-0123456789ab"
@@ -35,7 +38,7 @@ with tempfile.TemporaryDirectory() as temp:
         for path in (str(inbox), str(root / ".." / "not-an-inbox")):
             result = run(["--json", "local", "--inbox", path, *suffix], b"synthetic-secret-body")
             assert result.returncode == 1 and not result.stdout
-            assert json.loads(result.stderr) == {
+            assert strict_json(result.stderr) == {
                 "error": "Blood experiment does not implement local handoff. Nothing written.",
                 "transport": "local-manual",
             }
@@ -44,6 +47,6 @@ with tempfile.TemporaryDirectory() as temp:
     for args in ([], ["capabilities"], ["--json", "capabilities", "extra"], ["--json", "status"]):
         result = run(args)
         assert result.returncode == 1 and not result.stdout
-        assert json.loads(result.stderr)["error"].startswith("Unsupported experimental command.")
+        assert strict_json(result.stderr)["error"].startswith("Unsupported experimental command.")
     assert list(root.iterdir()) == [], "Unexpected state file"
 print("Blood experimental capabilities/refusal only: actual binary checks passed; full conformance unsupported.")

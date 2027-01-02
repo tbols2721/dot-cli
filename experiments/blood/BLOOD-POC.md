@@ -185,3 +185,32 @@ secrets or implicit inbox. Re-review refactoring and ABI ownership, and run
 both native architectures and full cross-client tests with sanitizer/fuzz
 where supported. It would be a Blood/C hybrid, not independent pure Blood
 performance. No adapter is implemented or linked in this experiment.
+
+### Superseding isolated runner proposal
+
+The earlier distinct-UID namespace proposal is superseded by the separately
+reviewable Docker-only protocol. The official Ubuntu multiarch base is pinned
+to index SHA-256 `541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09`
+([official Docker Hub index](https://hub.docker.com/layers/library/ubuntu/24.04?tab=layers)).
+Trusted provisioning installs clang/lld/libc headers/Python from Ubuntu's
+signed package archive; those package versions are not independently frozen,
+so this is not a reproducible compiler comparison. Compiler image construction
+copies only the validated archive and exact source, no harness, owner files,
+reference code, token or socket. The compiler runs nonroot with immutable
+source/toolchain/root filesystem, network none, no host bind mounts, default
+seccomp, no-new-privileges, all capabilities dropped, CPU/memory/PID/time and
+bounded output. Dedicated bounded tmpfs cache and 128 MiB internal tmpfs
+named-volume output are its only intentional writable storage, not host
+directory shares. The compiler container is removed before inspection or
+runtime. A separate trusted runtime image (without Blood compiler) validates
+the output inventory, regular-file type, link count, owner, short bounded
+size, executable mode and exact native ELF architecture on a read-only
+volume. The trusted VM harness runs each binary invocation in a fresh
+read-only, nonroot, network-disabled container with no source/harness or
+host mount, separately capped stdout/stderr and cleanup. Explicit JSON
+duplicate keys, Boolean-vs-integer confusion and malformed outputs fail
+the trusted oracle. No binary is executed by the VM host or published.
+These are proposed controls, not a claim of tested container isolation.
+The owner machine runs only the synthetic Python reference/supervisor,
+archive/ELF metadata fixtures; actual Docker/compiler jobs require the
+independently reviewed protected experiment branch and root authorization.

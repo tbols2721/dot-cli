@@ -9,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 
+
+from strict_output import strict_json
+
 BODY = b"synthetic request"
 REPLY = b"synthetic reply"
 SALT = bytes.fromhex("00112233445566778899aabbccddeeff")
@@ -49,7 +52,7 @@ def run_case(reference, case, initial):
         def success(args, body=b""):
             result = invoke(args, body)
             assert result.returncode == 0, (args, result.stderr.decode())
-            return json.loads(result.stdout)
+            return strict_json(result.stdout)
         success(["init"])
         rid = success(["draft"], BODY)["id"]
         dig = success(["show", rid])["request_digest"]
@@ -97,10 +100,10 @@ def main():
             with tempfile.TemporaryDirectory() as temp:
                 result = subprocess.run([str(binary), "--json", "experiment", case],
                                         cwd=temp, env={"PATH": "/usr/bin:/bin", "HOME": temp, "LC_ALL": "C"},
-                                        capture_output=True, timeout=5, check=False)
+                                        capture_output=True, timeout=25, check=False)
                 assert result.returncode == 0 and not result.stderr, (case, result.stderr)
                 assert len(result.stdout) <= 1024
-                assert json.loads(result.stdout) == {
+                assert strict_json(result.stdout) == {
                     "schema": 1, "experiment": "synthetic-in-memory",
                     "accepted": accepted, "state": state, **FLAGS,
                 }, case
