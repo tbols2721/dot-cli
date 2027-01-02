@@ -89,7 +89,7 @@ class SentBindingContract(unittest.TestCase):
                 raw += quopri.encodestring(body.replace("\n","\r\n").encode())
             else:
                 raw=m.selected(p,sent=True,text=body.replace("\n","\r\n"),cte=cte)
-            raw=raw.replace(b"From: "+m.OWNER.encode(), b"From: Owner <"+m.OWNER.encode()+b">")
+            raw=raw.replace(b"From: "+m.OWNER.encode(), b"From: Owner_Test-Name <"+m.OWNER.encode()+b">")
             raw=raw.replace(b"Subject: Dot CLI request ",b"Subject: Dot CLI\r\n request ")
             # Exact same mailbox after domain-only case normalization.
             raw=raw.replace(b"To: "+m.DOT.encode(), b"To: recipient@EXAMPLE.INVALID")
@@ -114,6 +114,11 @@ class SentBindingContract(unittest.TestCase):
             {"Content-Type":"text/html"},{"Content-Transfer-Encoding":"binary"},{"MIME-Version":"2.0"},
             {"Content-Type":"text/plain; charset=iso-8859-1"}):
             cases.append(m.selected(p,sent=True,overrides=headers))
+        # Unquoted period display phrases trigger reference parser defects.
+        # Check every controlled address, including redundant Sender/Reply-To.
+        for field,mailbox in (("From",m.OWNER),("To",m.DOT),("Sender",m.OWNER),("Reply-To",m.OWNER)):
+            for name in (".","Owner.","A. B","A.B","A....B","..."):
+                cases.append(m.selected(p,sent=True,overrides={field:name+" <"+mailbox+">"}))
         for field in ("From","To","Subject","Message-ID","Content-Type","MIME-Version","Content-Transfer-Encoding"):
             cases.append(m.selected(p,sent=True,extra=((field,"bad"),)))
         cases += [b"",b"x"*262145,b"From: "+b"x"*17000+b"\n\nbody",

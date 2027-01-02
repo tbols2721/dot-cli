@@ -104,6 +104,7 @@ Internet-message or MIME renderer.
 - Exactly one From and To, case-sensitive local part and lowercase domain
   matching reviewed canonical addresses; bounded dot-atom and DNS label.
   Supports bare ASCII address, or a conservative unquoted display phrase
+  (alphanumeric, spaces, hyphen, underscore; no unquoted periods)
   and one angle addr-spec. Refuses groups, quoted local parts, comments,
   RFC encoded-word display names and other unsupported syntax instead of
   guessing. No Cc/Bcc, Resent fields, In-Reply-To/References, or attachments
@@ -116,7 +117,8 @@ Internet-message or MIME renderer.
 - Exactly one text/plain body, optional ASCII charset declaration
   restricted to UTF-8 or US-ASCII. No HTML/multipart/embedded content.
   Supports canonical base64, strict uppercase hex quoted-printable, 7bit
-  ASCII and 8bit UTF-8. Base64 re-encoding rejects noncanonical pad bits
+  ASCII and 8bit UTF-8. Checked four-byte groups use the safe [slice as_chunks API](https://doc.rust-lang.org/stable/std/primitive.slice.html#method.as_chunks)
+  (stable in Rust 1.88) and reject any remainder. Base64 re-encoding rejects noncanonical pad bits
   and misplaced padding. Decoded body cap 65,536 bytes.
 - Compare only normalized CRLF/LF and one final appended newline when
   the prepared text has none. Keep exact original reviewed body for
@@ -165,7 +167,8 @@ Eight focused real cross-client Sent groups passed: exact record/readback,
 both binding directions, Python subsequent bound reply, body and exact
 consent, canonical/altered state, duplicate conflict and identical replay,
 concurrent Python/Rust binding, unsafe path and file kinds, exact max body,
-plain MIME variants, controlled header bounds, 40 seeded body mutations,
+plain MIME variants, controlled header bounds, 24 differential negative unquoted-period display
+  cases across four controlled address fields, 40 seeded body mutations,
 eight raw digest tamper variants and terminal-output refusal. Existing
 local-manual eight cross-client tests passed; unchanged full Python/Python
 mail harness eight groups and offline Python 46 tests passed. Python self

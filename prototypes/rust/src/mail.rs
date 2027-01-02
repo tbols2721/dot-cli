@@ -211,7 +211,8 @@ fn b64_encode(bytes: &[u8]) -> Vec<u8> {
 }
 fn b64_decode(payload: &[u8]) -> Result<Vec<u8>> {
     let compact: Vec<_> = payload.iter().copied().filter(|b| *b != b'\n').collect();
-    if compact.is_empty() || compact.len() % 4 != 0 {
+    let (chunks, remainder) = compact.as_chunks::<4>();
+    if compact.is_empty() || !remainder.is_empty() {
         return Err(ERROR);
     }
     let mut out = Vec::with_capacity(compact.len() / 4 * 3);
@@ -222,7 +223,7 @@ fn b64_decode(payload: &[u8]) -> Result<Vec<u8>> {
             .map(|n| n as u8)
             .ok_or(ERROR)
     };
-    for c in compact.chunks_exact(4) {
+    for c in chunks {
         let a = val(c[0])?;
         let b = val(c[1])?;
         out.push((a << 2) | (b >> 4));
@@ -532,13 +533,14 @@ fn need<'a>(h: &'a Headers, k: &str) -> Result<&'a str> {
 }
 fn address(s: &str) -> Result<String> {
     // Narrow plain ASCII address or one unquoted display phrase + angle
-    // addr-spec. No groups, comments, quoted local parts, encoded words or
+    // addr-spec. Unquoted periods are malformed display phrases for the
+    // reference parser. No groups, comments, quoted local parts, encoded words or
     // ambiguous extra tokens. Reject unsupported legal RFC forms outright.
     let s = s.trim_matches([' ', '\t']);
     if let Some((name, addr)) = s.split_once('<') {
         if name
             .bytes()
-            .any(|b| !b.is_ascii_alphanumeric() && !b" ._-".contains(&b))
+            .any(|b| !b.is_ascii_alphanumeric() && !b" _-".contains(&b))
             || name.contains("=?")
         {
             return Err(ERROR);
@@ -787,11 +789,21 @@ mod tests {
             "a@example.invalid,b@example.invalid",
             "Alias: a@example.invalid;",
             "Name (comment) <a@example.invalid>",
+            ". <a@example.invalid>",
+            "Owner. <a@example.invalid>",
+            "A. B <a@example.invalid>",
+            "A.B <a@example.invalid>",
+            "A....B <a@example.invalid>",
+            "... <a@example.invalid>",
             "a..b@example.invalid",
             "\"a\"@example.invalid",
         ] {
             assert!(address(x).is_err())
         }
+        assert_eq!(
+            address("A_B-C <sender@example.invalid>").unwrap(),
+            "sender@example.invalid"
+        );
         assert!(headers(b" From: x\n\ntext").is_err());
         let (h, _) = headers(b"From: x\nFrom: y\n\ntext").unwrap();
         assert!(need(&h, "from").is_err());
