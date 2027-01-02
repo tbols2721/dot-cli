@@ -42,23 +42,24 @@ completed on both architectures. The experiment workflow is excluded from
 main; no Blood compiler download, build or execution occurs in ordinary CI.
 See [actual scope and limits](experiments/blood/BLOOD-POC.md).
 
-### Scoped Rust mail tests (separate from the full mail gate)
+### Rust local mail-file contract (not live delivery)
 
-The Rust selected-Sent and selected-reply stages remain bounded source
-implementations. The existing full cross-client mail harness is unchanged;
-native preparation remains unsupported. Use the two scoped actual process
-tests after a locked offline native build:
+The Rust local mail-file lifecycle runs the unchanged full cross-client
+Python/Rust contract and three focused suites after a locked offline build:
 
 ```sh
+python3 -B conformance/mail_protocol.py --reference ./dot-cli --candidate "$BIN"
+python3 -B conformance/mail_prepare.py --reference ./dot-cli --candidate "$BIN"
 python3 -B conformance/mail_sent_binding.py --reference ./dot-cli --candidate "$BIN"
 python3 -B conformance/mail_selected_reply.py --reference ./dot-cli --candidate "$BIN"
 ```
 
-See [Sent stage evidence](prototypes/rust/MAIL-SENT.md) and the
-[reply contract and tests](prototypes/rust/MAIL-REPLY.md).
-Each existing required dual-architecture native job runs both eight-group
-suites on the exact staged, byte-compared single-link executable and requires
-eight actual Rust units (the previous six plus two reply units).
+See [preparation contract and tests](prototypes/rust/MAIL-PREPARE.md),
+[Sent stage evidence](prototypes/rust/MAIL-SENT.md) and
+[reply stage evidence](prototypes/rust/MAIL-REPLY.md). Each existing required
+dual-architecture native job runs four eight-group actual CLI suites on
+the exact staged, byte-compared single-link executable and requires ten
+Rust units (the previous eight plus two preparation units).
 The existing ten local-manual pair groups, ELF/assembly and sanitizer
 checks, Python offline tests, strict context names, runner/toolchain pins
 and permissions are unchanged. The scoped suites are additional gates

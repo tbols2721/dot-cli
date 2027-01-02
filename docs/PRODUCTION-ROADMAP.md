@@ -6,7 +6,9 @@ local protocol prototype tests. Blood has a separate finite in-memory
 experiment, not real inbox handling. The reviewed x86-64 and AArch64
 assembly decision cores with a C primitive adapter are now retained in
 main at c77ab68; see [actual native evidence](../prototypes/assembly/README.md).
-No installable native package or transport parity follows. No one may substitute a
+Rust additionally implements the bounded local mail-file lifecycle; [full
+local-contract tests and stricter refusals](../prototypes/rust/MAIL-PREPARE.md)
+are distinct from live delivery. No installable native package or transport parity follows. No one may substitute a
 demo, skipped test or language wrapper for claimed complete functionality.
 
 ## Scope and decision records

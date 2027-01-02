@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Complete the bounded native Rust local mail-file lifecycle: reviewed draft,
+  confirmed preparation, exact RFC export, compose, denial and local follow.
+  Run the unchanged full cross-client local-mail contract and preparation
+  regressions in both native jobs. No live mail transport or authentication.
+
 - Add native Rust selected-reply inspection and confirmed import after explicit
   prepared request or provider-assigned Sent binding; retain exact Python
   canonical record interoperability, strict correlation and opaque HTML

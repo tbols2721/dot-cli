@@ -29,18 +29,17 @@ the harness independently reconstruct the reviewed digest and canonical
 ASCII JSON with trailing LF. SHA-256 identifies bytes, not a sender,
 provider receipt or authorization.
 
-No native mail entry point currently claims this **full** suite.
-The Rust selected-Sent stage has a deliberately smaller, distinct actual
-native conformance harness, [mail_sent_binding.py](../conformance/mail_sent_binding.py).
-It reuses independent fixture/byte oracles, does not substitute for the
-full harness, and exercises Python preparation/reply with native Rust
-inspection, binding, and status. The separate selected-reply stage
-[mail_selected_reply.py](../conformance/mail_selected_reply.py) tests
-native preview, explicit confirmed import and canonical readback in both
-directions after Python preparation and optional provider-assigned binding.
-See [Sent contract](../prototypes/rust/MAIL-SENT.md) and
-[reply contract](../prototypes/rust/MAIL-REPLY.md). Native preparation remains
-unsupported. A future full candidate
+The Rust local mail-file lifecycle now exercises the unchanged full
+eight-group contract against the Python reference, alongside three
+distinct actual native conformance fixtures:
+[mail_prepare.py](../conformance/mail_prepare.py),
+[mail_sent_binding.py](../conformance/mail_sent_binding.py), and
+[mail_selected_reply.py](../conformance/mail_selected_reply.py).
+The full cross-client test is not universal RFC parsing or a live provider
+exchange. The strict native subset and extra refusal cases are documented
+in [preparation](../prototypes/rust/MAIL-PREPARE.md),
+[Sent](../prototypes/rust/MAIL-SENT.md) and [reply](../prototypes/rust/MAIL-REPLY.md).
+Another full candidate
 must implement its own local state machine, storage, canonical records,
 consent and correlation. A narrowly shared, vetted, bounded RFC/MIME parser
 may be separately reviewed; it must not access the outbox or send mail or

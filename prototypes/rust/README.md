@@ -3,10 +3,11 @@
 **Research only, not installed or released.** This independently implements
 protocol 1 in [the Python reference](../../docs/LOCAL-HANDOFF.md). It does
 not implement the mock, email transport, Codex adapter, provider identity or automatic
-wake. Its bounded native mail stage reads Python-prepared local records and
-supports selected-Sent inspection/binding, selected-reply inspection/import,
-and status. See [Sent-stage implementation](MAIL-SENT.md) and
-[reply-stage implementation](MAIL-REPLY.md). No credentials, sockets, network calls, shell execution, remote
+wake. Its bounded native mail-file lifecycle creates and reviews native
+drafts, prepares/exports/denies, binds selected Sent copies, imports selected
+replies and reads/follows explicit local records. See [preparation and full
+local contract](MAIL-PREPARE.md), [Sent-stage implementation](MAIL-SENT.md)
+and [reply-stage implementation](MAIL-REPLY.md). No credentials, sockets, network calls, shell execution, remote
 delivery or account-history access. The existing Python CLI remains intact.
 
 ## Build and use
