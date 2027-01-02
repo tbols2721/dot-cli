@@ -19,8 +19,16 @@ The Rust, C and C++ experiments are separate source-only implementations of
 the reviewed local manual protocol. The existing required `offline` job
 still runs the Python and probe tests plus exact tracked-source secret
 scan. It does **not** establish native build, conformance, sanitizer, ARM64
-or package-release success. Read [native experiment evidence and proposed
-separate CI matrix](docs/NATIVE-EXPERIMENTS.md) before changing the workflow.
+or package-release success. Separate [Native Linux local protocol](.github/workflows/native-linux.yml)
+uses pinned Rust 1.100.1 and authenticated Ubuntu build dependencies on
+actual GitHub-hosted x86-64 and ARM64 jobs, names `native-linux (x86_64)`
+and `native-linux (aarch64)`, 25 minutes each. It checks native executable
+identity, all ten real local-protocol pairs, C-family ELF and C/C++ extended
+hardening, separate ASan/UBSan binaries, Rust unit and assembly core/reject
+fixtures. Read [native experiment evidence and test matrix](docs/NATIVE-EXPERIMENTS.md)
+for the distinct coverage classes and exact script. New contexts are not
+required until separately reviewed actual hosted success and verified
+settings. No provider, credentials, artifact publication, or live mailbox.
 Do not silently substitute fixture-only or skipped native jobs for passed
 checks. There are no signing credentials, live mailbox tests, or native
 publication workflows in this experiment. Blood source is retained as a
@@ -37,7 +45,7 @@ python3 -B -m unittest discover -s tests -v
 ```
 
 Use synthetic fixture text and isolated temporary state, not a real assistant account.
-The new Python selected email adapter is exercised by the same offline
+The Python selected email adapter is exercised by the same offline
 unit discovery (actual CLI synthetic drafts, local exports and selected
 reply imports). No SMTP, provider, mailbox, credentials, client
 execution or network is required; test evidence is not live delivery.
