@@ -124,7 +124,10 @@ the plain text, its body digest, source digest, thread reference and
 message ID are retained; the original raw message is not stored or
 rehashed from that record. The source digest records the selected-input
 receipt, not whole-message authenticity. Unencoded CRLF and consistently LF-exported text are normalized to LF for display; the source digest always covers the original raw bytes. Encoded base64 text is decoded without line normalization. Safe terminal output
-uses JSON escaping. Raw EML export is opt-in and nonterminal only.
+uses JSON escaping. Syntax errors before the guarded mail/local dispatch
+exit 2 with a fixed diagnostic (a JSON usage error with global `--json`);
+never echo invalid arguments or terminal controls. Normal `--help` remains
+available for the complete command choices. Raw EML export is opt-in and nonterminal only.
 
 Tests exercise real CLI synthetic messages, exact draft byte encoding,
 invalid addresses/header injection, malformed/duplicate headers and body,

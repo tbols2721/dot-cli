@@ -20,6 +20,21 @@ class UserError(Exception):
     pass
 
 
+class SafeArgumentParser(argparse.ArgumentParser):
+    """Refuse parser errors without printing untrusted option/argument text."""
+
+    def error(self, message):
+        # argparse formats the original argv into its error before this
+        # dispatch boundary. Never emit that diagnostic; nested parsers
+        # inherit this class through add_subparsers' default parser_class.
+        diagnostic = "Invalid command or arguments; use --help."
+        if sys.argv[1:2] == ["--json"]:
+            output = json.dumps({"error": diagnostic, "kind": "usage"})
+        else:
+            output = "dot-cli: " + diagnostic
+        self.exit(2, output + "\n")
+
+
 def clean(text):
     output = []
     for ch in text:
@@ -192,7 +207,7 @@ def run(args, conn):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="dot-cli", description="Mock and local manual handoff; never sends externally.")
+    parser = SafeArgumentParser(prog="dot-cli", description="Mock and local manual handoff; never sends externally.")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("draft", help="preview bounded UTF-8 stdin; retain metadata only")
