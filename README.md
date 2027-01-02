@@ -122,7 +122,9 @@ CLI can prepare a single reviewed RFC message and import one deliberately
 selected reply locally. The owner separately sends through an existing
 authenticated mail client. The CLI never sends, launches a mail client,
 reads a mailbox or authenticates email provenance. No live provider
-compatibility has been verified. See the [exact commands and boundaries](docs/MAIL-ADAPTER.md)
+compatibility has been verified. For ordinary plain-text composition,
+the selected Sent copy can bind an actual client-generated Message-ID
+after exact review, then a selected reply can be correlated. See the [exact commands and boundaries](docs/MAIL-ADAPTER.md)
 and [six-family production roadmap](docs/PRODUCTION-ROADMAP.md).
 
 ## Interoperability probes (available)

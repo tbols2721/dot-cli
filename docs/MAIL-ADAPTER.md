@@ -20,6 +20,9 @@ limited capabilities, not full email transport.
 | `init` | Create/validate mode-0700 outbox; initialized |
 | `draft --from ADDRESS --to ADDRESS` | Preview bounded UTF-8 stdin and exact addresses; store metadata and salted digest only; draft |
 | `prepare ID --request-digest HEX --confirm` | Require the identical reviewed addresses, digest and body on stdin; retain exact RFC draft data privately; prepared, not sent |
+| `compose ID` | Read-only prepared From, To, unique subject and body for manual composition; not delivery |
+| `inspect-sent ID` | Review one selected plain-text Sent RFC message, exact request match and raw source digest; no writes |
+| `bind-sent ID --source-digest HEX --confirm` | Bind the exact reviewed Sent copy and actual Message-ID once; selected_sent_bound, unauthenticated |
 | `show ID` | Display state, correlation and imported response if available; no writes |
 | `deny ID` | Deny a draft before preparation; cannot recall a prepared external draft |
 | `inspect-reply ID` | Read the user's single selected RFC message from stdin; preview exact correlation, text and source digest; no writes |
@@ -31,8 +34,9 @@ bytes to non-terminal stdout for deliberate handoff into the user's
 mail client. No program executes, sends or queries mail. Use a private
 file created with `umask 077`. Preview and confirm From, To, subject and
 body before sending. A local generated Message-ID is a correlation token;
-if a mail client replaces it or a response lacks matching In-Reply-To,
-the strict import refuses rather than guessing. No claim of client
+if a mail client replaces it, the strict reply path refuses unless the
+owner first reviews and binds an exact selected Sent copy as described
+below. A missing matching In-Reply-To still refuses rather than guessing. No claim of client
 compatibility until a benign owner-approved live test.
 
 The RFC 5322 draft uses one explicit ASCII mailbox each for From/To,
@@ -74,9 +78,60 @@ profile to use the synthetic test. For an authorized real exchange,
 use the exact recognized owner address and configured Dot address,
 inspect the prepared message in the existing authenticated client,
 and personally initiate send only after review. No automated send
-command is provided. The generated ID and subject must survive the
-client; compatibility is not yet established. Do not guess correlations
-or bypass a reply refusal.
+command is provided. The unique subject must survive the client; for ordinary composition
+use the selected Sent binding below. Compatibility is not yet
+established. Do not guess correlations or bypass a reply refusal.
+
+### Ordinary mail-client composition (no EML import required)
+
+From a confirmed prepared request, run:
+
+```sh
+./dot-cli --json mail --outbox "$OUTBOX" compose "$ID"
+```
+
+Copy only the displayed `to`, `subject`, and `body` values into the
+corresponding fields of a **new plain-text message** in your existing
+authenticated mail client. Check the From account also matches `from`.
+Do not paste the full JSON, generated Message-ID, digest, or these
+instructions. Do not add signature, quote, prefix, recipients or
+attachments. Review the actual message before personally sending it.
+Do not send a second time merely because the CLI cannot confirm delivery.
+
+After sending, select only this one message in Sent and export/download
+its original RFC message to a private file, not a screenshot, forwarded
+message or mailbox export. Then:
+
+```sh
+./dot-cli --json mail --outbox "$OUTBOX" inspect-sent "$ID" < "$SELECTED_SENT"
+# Review From, To, subject, body and actual Message-ID; use exact source_digest.
+./dot-cli --json mail --outbox "$OUTBOX" bind-sent "$ID" --source-digest "$SOURCE_DIGEST" --confirm < "$SELECTED_SENT"
+```
+
+The actual Message-ID may differ from the generated draft header. The
+selected plain-text message must have the exact prepared From, To and
+unique subject, and identical decoded body (only CRLF/LF equivalence
+and one added terminal LF when the reviewed body lacked one are allowed).
+The parser supports bounded 7bit/8bit, base64 and strict quoted-printable
+in UTF-8 or ASCII. It intentionally refuses HTML alternatives for the
+Sent copy, attachments, forwarded/resent content, thread references,
+extra recipients, mismatched Sender/Reply-To, signatures and altered
+text. Use plain-text compose mode; if the provider still exports an
+unsupported form, stop. No HTML equivalence or signature stripping is
+guessed. The independently selected reply retains the existing
+plain/HTML-alternative parser, ignoring HTML.
+
+The raw source digest binds the specific selected bytes after review.
+The private separate record fixes that Message-ID to this exact local
+request digest and prepared body digest. It does not prove that the
+selected file came from the account, that delivery occurred, or who
+authored the reply. No provider receipt/header is treated as identity
+authentication. An exact replay is read-only; another Sent copy,
+even with the same subject, cannot replace it. Binding after an old
+unbound reply is prohibited. A bound reply must match the new actual
+In-Reply-To, reversed addresses and exact reply subject; the generated
+draft ID is no fallback. Do not downgrade to a CLI version that
+does not understand the selected Sent binding.
 
 After selecting and exporting one reply in your existing client to a
 private file (no mailbox-wide access), use:
@@ -88,8 +143,9 @@ private file (no mailbox-wide access), use:
 ./dot-cli --json mail --outbox "$OUTBOX" follow "$ID" --seconds 0
 ```
 
-If the client changes Message-ID, omits a reply header, uses a different
-subject/recipient or exports an unsupported multipart structure, stop.
+If the client changes Message-ID and no verified Sent copy is bound,
+or omits a reply header, uses a different subject/recipient or exports
+an unsupported multipart structure, stop.
 No status is changed by inspection or a failed import. If preparation
 or import is interrupted, retry the same reviewed input, not a
 different one; the program rejects conflicting existing records.
@@ -108,11 +164,11 @@ python3 -B -m unittest discover -s tests -v
 
 ## Safety and acceptance
 
-Draft, denied, prepared and selected reply records use separate
+Draft, denied, prepared, selected Sent binding and selected reply records use separate
 mail-prefixed kinds, canonical private JSON, existing descriptor-anchored
 lock/no-follow/exclusive publication and full shape/digest validation.
 No file overwrite on conflicting duplicate; exact replay is read-only.
-The salted review digest binds the message identity, exact sender/recipient, date and UTF-8 body; preparation requires the previously displayed digest and byte count. No extra mail files, attachment storage or mailbox enumeration. Selected
+The salted review digest binds the message identity, exact sender/recipient, date and UTF-8 body; preparation requires the previously displayed digest and byte count. No raw mailbox-file storage, attachment storage or mailbox enumeration. Selected
 input is bounded to 256 KiB; bounded headers, text body 1–65536 UTF-8
 bytes, no malformed duplicate singleton correlation headers, binary
 attachments or nested MIME. Only a strict plain text or two-part
@@ -134,7 +190,10 @@ invalid addresses/header injection, malformed/duplicate headers and body,
 wrong reply recipient/subject/thread, raw digest mismatch, oversized input,
 unsupported attachment/nested MIME, denied/unprepared state, exact repeated
 prepare/import, conflicting reply, local lock/path/symlink/permissions
-and bounded waiting. Verify no network, credentials or identity claims.
+and bounded waiting. Additional synthetic CLI tests cover actual provider
+Message-ID replacement, exact Sent copy matching, consent, conflicting
+replay, concurrency, body tampering and old-ID rejection. Verify no
+network, credentials or identity claims.
 Existing capabilities and Python/native local handoff tests must remain
 unchanged. Document actual supported clients and limits after real owner
 approval; do not make a fake live exchange.

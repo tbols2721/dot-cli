@@ -9,3 +9,11 @@ The mock stores metadata and a salted payload digest, not message bodies. The ma
 Manual files are descriptor-anchored, with no-follow directory and regular-file checks, exact owner/mode, bounded canonical JSON and strict unique keys, correlated checksums, and durable no-overwrite writes. Root and the current OS user can forge content and hashes; there is no authenticated identity or protection against those trusted actors. No scanning for requests, background execution, daemon, socket, provider credential or automatic retry. A malformed, missing or unsafe state is not silently repaired. See [local manual handoff](docs/LOCAL-HANDOFF.md).
 
 See [trust boundaries and acceptance tests](docs/DESIGN.md#5-trust-and-operational-boundaries). The first public release requires independent security review, dependency and source checks, verified artifacts and tests of failure paths.
+
+The optional mail adapter supports owner-selected plain-text Sent copies
+and selected replies only. Exact digest/subject/address/body validation
+and a private immutable binding establish local correlation, never
+authenticated provenance or delivery. A bound request cannot fall back
+to its generated Message-ID. No automatic send, mailbox access or
+client launch; do not bypass failed validation or downgrade an active
+bound outbox. See [mail adapter](docs/MAIL-ADAPTER.md).
