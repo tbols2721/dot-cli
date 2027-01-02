@@ -8,7 +8,6 @@ from pathlib import Path
 import statistics
 import subprocess
 import tempfile
-import time
 import unittest
 import uuid
 
@@ -212,7 +211,7 @@ class Contract(unittest.TestCase):
         self.assertEqual(self.call(CANDIDATE,"show",rid)["reply"].encode(),ANSWER)
 
 
-def benchmark(repetitions):
+def benchmark(repetitions, measure):
     with tempfile.TemporaryDirectory(prefix="dot-cli-bench-") as t:
         root=Path(t);inbox=root/"inbox"
         base=[str(REFERENCE),"--json","local","--inbox",str(inbox)]
@@ -228,15 +227,10 @@ def benchmark(repetitions):
                                 ("show",["--json","local","--inbox",str(inbox),"show",rid])):
                 samples=[]
                 for _ in range(repetitions):
-                    start=time.perf_counter()
-                    child=subprocess.Popen([str(impl),*args],stdin=subprocess.DEVNULL,
-                                           stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                                           env=env(root),cwd=root)
-                    _,status,usage=os.wait4(child.pid,0)
-                    child.returncode=os.waitstatus_to_exitcode(status)
-                    if child.returncode: raise RuntimeError("benchmark command failed")
-                    samples.append(((time.perf_counter()-start)*1000,
-                                    (usage.ru_utime+usage.ru_stime)*1000,usage.ru_maxrss))
+                    sample=json.loads(subprocess.run(
+                        [str(measure),str(impl),*args],capture_output=True,
+                        check=True,env=env(root),cwd=root,timeout=9).stdout)
+                    samples.append((sample["wall_ms"],sample["cpu_ms"],sample["peak_rss_kib"]))
                 results[name+":"+action]={"runs":repetitions,
                     "median_wall_ms":round(statistics.median(x[0] for x in samples),3),
                     "p95_wall_ms":round(sorted(x[0] for x in samples)[(95*len(samples)+99)//100-1],3),
@@ -250,6 +244,7 @@ if __name__=="__main__":
     ap.add_argument("--reference",type=Path,required=True)
     ap.add_argument("--candidate",type=Path,required=True)
     ap.add_argument("--benchmark",type=int,default=0,help="optional 5–100 repetitions per process")
+    ap.add_argument("--measure",type=Path,help="absolute path to compiled conformance/measure.c helper")
     args=ap.parse_args()
     REFERENCE=args.reference.resolve(strict=True);CANDIDATE=args.candidate.resolve(strict=True)
     suite=unittest.defaultTestLoader.loadTestsFromTestCase(Contract)
@@ -257,4 +252,5 @@ if __name__=="__main__":
     if not result.wasSuccessful():raise SystemExit(1)
     if args.benchmark:
         if not 5<=args.benchmark<=100:ap.error("benchmark must be 5–100")
-        benchmark(args.benchmark)
+        if args.measure is None:ap.error("--benchmark requires compiled --measure helper")
+        benchmark(args.benchmark,args.measure.resolve(strict=True))
