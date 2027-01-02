@@ -23,7 +23,12 @@ or package-release success. Read [native experiment evidence and proposed
 separate CI matrix](docs/NATIVE-EXPERIMENTS.md) before changing the workflow.
 Do not silently substitute fixture-only or skipped native jobs for passed
 checks. There are no signing credentials, live mailbox tests, or native
-publication workflows in this experiment.
+publication workflows in this experiment. Blood source is retained as a
+separate finite synthetic model. Its independently reviewed, one-time
+[branch experiment](https://github.com/tbols2721/dot-cli/actions/runs/53226333601)
+completed on both architectures. The experiment workflow is excluded from
+main; no Blood compiler download, build or execution occurs in ordinary CI.
+See [actual scope and limits](experiments/blood/BLOOD-POC.md).
 
 ## Local reproduction
 

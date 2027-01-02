@@ -1,0 +1,6 @@
+Package {
+    name: "dotcli"
+    src: "."
+    entry: "dotcli.main"
+    ffi: Ffi {}
+}

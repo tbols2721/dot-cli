@@ -17,7 +17,7 @@ delivery, authenticated reply, direct API, email adapter or Codex adapter.
 | [Rust](../prototypes/rust/README.md) | Independent full protocol prototype, native Linux x86-64 and AArch64 | Resource ownership, safe source, smaller process startup; dependency, lock and toolchain audit still required |
 | [C17](../prototypes/c/README.md) | Independent full protocol prototype, native Linux x86-64 and AArch64 | Direct system interfaces, Jansson/OpenSSL libraries; explicit memory and resource cleanup obligations |
 | [C++20](../prototypes/cpp/README.md) | Independent full protocol prototype, native Linux x86-64 and AArch64 | RAII resource ownership with same C dependencies; remaining memory-safety and exception-boundary risks |
-| Blood | Pre-alpha research; do not claim full inbox/transport implementation or native conformance | Compiler provenance, descriptor APIs, canonical parser and crypto dependency gates remain separate |
+| Blood | Pre-alpha native synthetic experiment: 17/17 finite cases on each architecture, refuses real inbox actions | Full file/digest protocol, compiler provenance, descriptor APIs, canonical parser and crypto gates remain separate |
 
 Rust is the leading native candidate for continued investigation, based on
 its small startup footprint here and compile-time ownership model. That
@@ -156,6 +156,18 @@ performance or cross-platform binary reproducibility. They do confirm
 the same protocol worked on both actual native instruction sets. Blood
 is not included in this performance table unless independently proved
 against the same complete protocol with matching fixture and measurement.
+
+## Blood experiment (separate coverage class)
+
+The [exact one-time native experiment](https://github.com/tbols2721/dot-cli/actions/runs/53226333601)
+on Linux AMD64 and ARM64 compiled the Blood 0.0.19 fixed synthetic state
+model and matched 17 reference witness scenarios on each architecture.
+It refuses all real local handoff actions. It is **not** a fourth
+complete wire-protocol implementation and has no comparable timings.
+The [source and exact evidence](../experiments/blood/BLOOD-POC.md)
+describe the compiler provenance limitation, configured isolation,
+ephemeral binary hashes and remaining gates. Main retains the source
+without the experiment workflow; it does not execute this compiler.
 
 ## Proposed separate native CI and release gate (not implemented here)
 

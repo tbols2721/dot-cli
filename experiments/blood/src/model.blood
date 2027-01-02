@@ -1,0 +1,168 @@
+namespace dotcli
+
+// Finite simulation: only internally authored fixture JSON is decoded.
+// No real envelope, body, clock, entropy, digest computation, or filesystem.
+@derive(std.Json)
+pub struct ModelStep {
+    state: str,
+    action: str,
+    confirmed: bool,
+    id: str,
+    digest: str,
+    body_bytes: u64,
+    same_body: bool,
+    same_reply: bool,
+}
+
+@derive(std.Json)
+pub struct ModelResult {
+    schema: u64,
+    experiment: str,
+    accepted: bool,
+    state: str,
+    remote_delivery: bool,
+    automatic_wake: bool,
+    authenticated_reply: bool,
+}
+
+priv fn hex_byte(b: u8) -> bool {
+    (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f')
+}
+
+pub fn valid_uuid4(id: str) -> bool {
+    if id.len() != 36 { return false }
+    for i in 0..36 {
+        let b = id.byte(i)
+        if i == 8 || i == 13 || i == 18 || i == 23 {
+            if b != '-' { return false }
+        } else if !hex_byte(b) { return false }
+    }
+    id.byte(14) == '4' && (id.byte(19) == '8' || id.byte(19) == '9' || id.byte(19) == 'a' || id.byte(19) == 'b')
+}
+
+pub fn valid_digest(digest: str) -> bool {
+    if digest.len() != 64 { return false }
+    for i in 0..64 {
+        if !hex_byte(digest.byte(i)) { return false }
+    }
+    true
+}
+
+// Fixture bytes: SHA256(hex salt 00112233445566778899aabbccddeeff
+// followed by ASCII "synthetic request"). Computed independently in tests.
+// This value is NOT a digest algorithm or proof of message integrity.
+priv fn expected_digest() -> str {
+    "1a86562275926630cf775ecaa26e52f429f146ee9573acff9cf61cea339bd2cd"
+}
+
+priv fn outcome(accepted: bool, state: str) -> ModelResult {
+    ModelResult {
+        schema: 1,
+        experiment: "synthetic-in-memory",
+        accepted: accepted,
+        state: state.clone(),
+        remote_delivery: false,
+        automatic_wake: false,
+        authenticated_reply: false,
+    }
+}
+
+// The model has the same finite allowed state transitions as the reference
+// for the listed fixture scenarios. Body length/identity flags are synthetic
+// inputs and not a replacement for actual validated body bytes or SHA-256.
+pub fn transition(step: ModelStep) -> ModelResult {
+    let state = step.state.clone()
+    if state != "draft" && state != "denied" && state != "awaiting_manual_reply" && state != "reply_available" {
+        return outcome(false, "invalid")
+    }
+    if !valid_uuid4(step.id) || !valid_digest(step.digest) || step.digest != expected_digest() {
+        return outcome(false, state)
+    }
+    if step.action == "submit" || step.action == "reply" {
+        if !step.confirmed || step.body_bytes == 0 || step.body_bytes > 65536 {
+            return outcome(false, state)
+        }
+    }
+    if step.action == "submit" {
+        if state == "denied" || !step.same_body { return outcome(false, state) }
+        if state == "reply_available" { return outcome(true, state) }
+        return outcome(true, "awaiting_manual_reply")
+    }
+    if step.action == "deny" {
+        if state == "draft" || state == "denied" { return outcome(true, "denied") }
+        return outcome(false, state)
+    }
+    if step.action == "reply" {
+        if state == "awaiting_manual_reply" { return outcome(true, "reply_available") }
+        if state == "reply_available" && step.same_reply { return outcome(true, state) }
+        return outcome(false, state)
+    }
+    if step.action == "show" || step.action == "follow" { return outcome(true, state) }
+    if step.action == "read" && (state == "awaiting_manual_reply" || state == "reply_available") {
+        return outcome(true, state)
+    }
+    outcome(false, state)
+}
+
+// Fixed JSON input selected by exact case name. The JSON decoder is never
+// exposed to arbitrary stdin or user JSON; strict duplicate-key handling
+// remains a blocker for actual envelope support.
+priv fn base_step(state: str, action: str, confirmed: bool, count: u64, same_body: bool, same_reply: bool) -> ModelStep {
+    ModelStep {
+        state: state.clone(),
+        action: action.clone(),
+        confirmed: confirmed,
+        id: "01234567-89ab-4def-8123-0123456789ab",
+        digest: expected_digest(),
+        body_bytes: count,
+        same_body: same_body,
+        same_reply: same_reply,
+    }
+}
+
+pub fn fixture(name: str) -> Option<ModelStep> {
+    if name == "submit" { return .Some(base_step("draft", "submit", true, 17, true, false)) }
+    if name == "submit-no-confirm" { return .Some(base_step("draft", "submit", false, 17, true, false)) }
+    if name == "submit-changed-body" { return .Some(base_step("draft", "submit", true, 17, false, false)) }
+    if name == "deny" { return .Some(base_step("draft", "deny", false, 0, false, false)) }
+    if name == "submit-denied" { return .Some(base_step("denied", "submit", true, 17, true, false)) }
+    if name == "deny-submitted" { return .Some(base_step("awaiting_manual_reply", "deny", false, 0, false, false)) }
+    if name == "reply" { return .Some(base_step("awaiting_manual_reply", "reply", true, 15, false, false)) }
+    if name == "reply-no-request" { return .Some(base_step("draft", "reply", true, 15, false, false)) }
+    if name == "reply-no-confirm" { return .Some(base_step("awaiting_manual_reply", "reply", false, 15, false, false)) }
+    if name == "reply-duplicate" { return .Some(base_step("reply_available", "reply", true, 15, false, true)) }
+    if name == "reply-conflict" { return .Some(base_step("reply_available", "reply", true, 15, false, false)) }
+    if name == "reply-empty" { return .Some(base_step("awaiting_manual_reply", "reply", true, 0, false, false)) }
+    if name == "reply-max" { return .Some(base_step("awaiting_manual_reply", "reply", true, 65536, false, false)) }
+    if name == "reply-oversize" { return .Some(base_step("awaiting_manual_reply", "reply", true, 65537, false, false)) }
+    if name == "follow" { return .Some(base_step("awaiting_manual_reply", "follow", false, 0, false, false)) }
+    if name == "reply-wrong-digest" {
+        let step = base_step("awaiting_manual_reply", "reply", true, 15, false, false)
+        step.digest = "0000000000000000000000000000000000000000000000000000000000000000"
+        return .Some(step)
+    }
+    if name == "invalid-id" {
+        let step = base_step("draft", "submit", true, 17, true, false)
+        step.id = "01234567-89ab-3def-8123-0123456789ab"
+        return .Some(step)
+    }
+    .None
+}
+
+pub fn run_fixture(name: str) -> Option<str> fails { std.json.Bad } {
+    let .Some(step) = fixture(name) else { return .None }
+    // Exercise native derived JSON encode/decode against bounded internally
+    // generated data; no claim that arbitrary untrusted JSON is safe.
+    let encoded = std.json.encode(step)
+    let decoded = std.json.decode<ModelStep>(encoded)?
+    .Some(std.json.encode(transition(decoded)))
+}
+
+test "UUID and digest lexical bounds" {
+    assert valid_uuid4("01234567-89ab-4def-8123-0123456789ab")
+    assert !valid_uuid4("01234567-89ab-4def-7123-0123456789ab")
+    assert !valid_uuid4("01234567-89ab-4def-8123-0123456789aB")
+    assert !valid_uuid4("short")
+    assert valid_digest(expected_digest())
+    assert !valid_digest("short")
+}
