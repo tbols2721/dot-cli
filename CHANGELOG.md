@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add native C selected-Sent inspection and immutable confirmed binding.
+  Enforce bounded plain RFC text, exact prepared body, actual Message-ID,
+  raw source digest and replay/conflict rules. Selected reply parsing remains
+  unsupported. Run actual Python/C, Rust/C and sanitized C fixtures.
+
 - Add native C prepared-request review, consent, exact RFC export and
   validated local readback/follow. Selected Sent and reply intake remain
   unsupported in C; Python/Rust can create those explicit local records.

@@ -14,7 +14,8 @@ The [bounded Rust local mail-file lifecycle](../prototypes/rust/MAIL-PREPARE.md)
 shares canonical local mail receipts with Python and exercises the full
 local contract; it is not universal RFC support or live mail transport.
 The [C preparation stage](../prototypes/c/MAIL-PREPARE.md) supports bounded
-local request preparation and validated readback, not selected RFC intake.
+local request preparation, [selected-Sent binding](../prototypes/c/MAIL-SENT.md)
+and validated readback, not selected RFC reply intake.
 
 | Language | Source and present status | Main tradeoff |
 |---|---|---|
@@ -240,9 +241,10 @@ actual check success, not merely workflow source.
   groups per native architecture. Require actual expected test counts
   and exact success, no skipped groups. No production process or
   real user inbox.
-- Run eleven C preparation groups with Python and Rust separately, then
-  the same eleven with Python and ASan/UBSan C. Selected RFC parsing is
-  explicitly not implemented in C; full local mail suite remains Rust only.
+- Run eleven C preparation and twelve C selected-Sent groups with Python
+  and Rust separately, then the same two suites with Python and
+  ASan/UBSan C. Selected RFC reply intake remains explicitly unsupported
+  in C; full local mail suite remains Rust only.
 - Run the nine-group extended hardening harness on both normal C and
   C++ binaries; separately instrument C, C++ and the assembly C adapter
   with ASan/UBSan and no sanitizer recovery, check actual native ELF

@@ -32,6 +32,8 @@ Native compose/export refuse once any reply is imported or Sent is bound;
 follow reads only one explicit local record with bounded waiting. See
 [mail adapter](docs/MAIL-ADAPTER.md) and [native reply limits](prototypes/rust/MAIL-REPLY.md).
 The [C preparation stage](prototypes/c/MAIL-PREPARE.md) applies the same
-local review/consent, export-sink and readback rules; C does not inspect
-or import raw selected RFC messages. Memory/ownership and sanitizer gates
+local review/consent, export-sink and readback rules. Its separate
+[selected-Sent stage](prototypes/c/MAIL-SENT.md) accepts only bounded plain
+messages matching exact reviewed content, with explicit source digest and
+consent; no selected RFC reply intake in C. Memory/ownership and sanitizer gates
 remain separate from release authorization.
