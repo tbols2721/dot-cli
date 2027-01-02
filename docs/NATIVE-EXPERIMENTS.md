@@ -227,7 +227,7 @@ actual check success, not merely workflow source.
   test including its 40,960 bounded triples, and the actual separately
   linked refusing adapter test. Run the common eight-group protocol
   test for each of the ten unique pairs among Python, Rust, C, C++ and
-  assembly/C, including both directions inside each pair: 80 test
+  assembly/C, including both directions inside each pair: 80 tests across ten
   groups per native architecture. Require actual expected test counts
   and exact success, no skipped groups. No production process or
   real user inbox.
@@ -256,12 +256,13 @@ main `26026e33467ae69426d224911b85f1081bf365ca`, exact reviewed tree
 [exact main native run](https://github.com/tbols2721/dot-cli/actions/runs/53235827991)
 reported success, not a skipped or simulated architecture:
 
-| Actual runner | Normal protocol pairs | Normal C/C++ extended | Sanitizer protocol pairs | Sanitizer C/C++ extended | Additional verified checks |
+| Actual runner | Normal protocol tests (10 groups) | Normal C/C++ extended tests (2 groups) | Sanitizer protocol tests (4 groups) | Sanitizer C/C++ extended tests (2 groups) | Additional verified checks |
 |---|---:|---:|---:|---:|---|
 | [x86-64](https://github.com/tbols2721/dot-cli/actions/runs/53235827991/job/164859479114) | 80 | 18 | 32 | 18 | Rust 2; assembly 3 (40,960 finite cases) + rejecting adapter; C-family ELF |
 | [AArch64](https://github.com/tbols2721/dot-cli/actions/runs/53235827991/job/164859479362) | 80 | 18 | 32 | 18 | Rust 2; assembly 3 (40,960 finite cases) + rejecting adapter; C-family ELF |
 
-The total is 148 common and extended test groups on each architecture,
+The total is 148 tests across 18 normal/sanitized common and extended
+groups on each architecture,
 plus separately identified Rust and assembly coverage. The [exact main
 offline job](https://github.com/tbols2721/dot-cli/actions/runs/53235828082/job/164859479436)
 passed 46 tests and the checksum-pinned redacted secret scan found no leaks.
