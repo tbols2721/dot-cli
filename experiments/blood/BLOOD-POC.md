@@ -140,3 +140,48 @@ bounded execution; fail if environment cannot isolate. This is defense in
 depth on a fresh public-runner VM, not an assertion of a fully verified
 sandbox. No owner machine execution. The compiler and compiled executable
 have NOT been run and native source is NOT yet compiler-validated.
+
+## Meaningful native computation, still no real transport
+
+The successor source adds a finite typed model rather than a refusal-only
+skeleton. An explicit `--json experiment CASE` command selects one of 17
+internally authored scenarios. It validates UUIDv4 and lower-hex correlation
+token shape, compares an independently precomputed fixed synthetic digest,
+checks consent and bounded modeled byte length, computes an accepted/refused
+state transition, and roundtrips the internally generated typed fixture
+through Blood's native derived JSON encoder/decoder. This never accepts
+user JSON, files, payloads, digest or body-identity assertions. Digest bytes
+and body identity flags are fixture inputs, not real SHA computation. The
+model has no actual inbox and returns only explicitly synthetic results.
+`local_manual` remains false and all genuine local actions remain refused.
+
+The independent Python witness test uses a new empty mode-private temporary
+inbox for each case with the actual reference CLI, compares accepted status
+and observed post-operation state, and independently recomputes the fixed
+synthetic checksum. Cases cover review consent, changed payload, deny,
+deny after submission, reply without request, replay/idempotence, conflicting
+reply, missing/wrong correlation, zero/limit/over-limit body, invalid UUID
+and pending-follow. It passed 17 cases in reference-only mode; the native
+actual comparison requires the disposable compiler run. No throughput
+comparison with complete implementations.
+
+### Possible later C boundary
+
+Exact version language reference documents `extern service`, `@repr(C)`,
+`@derive(abi.C)` and emitted C headers, and resource types `DirFd`/`Fd`
+(https://github.com/anomalyco/blood/blob/v0.0.19/skills/blood/references/language.md).
+That establishes potential FFI support, not a verified native adapter.
+The independent C lead's candidate 8ba74e53c39943c09e6303df1369251384f32170
+has CLI-local static functions and no stable reviewed ABI. Do not call it
+through a shell or expose raw FDs/pointer lifetimes. If approved after its
+independent review, design a separately versioned single-operation C ABI:
+typed action and bounded length-delimited request buffers as inputs, caller
+owned bounded JSON result buffer and exact result byte count/error code,
+no retained pointers and no raw descriptor returned to Blood. C owns all
+directory descriptors, locks, path checks, strict envelope parser, exclusive
+publish and EVP SHA-256; all exits close resources. The caller must reject
+invalid result length and strict parse of unexpected data. No environment
+secrets or implicit inbox. Re-review refactoring and ABI ownership, and run
+both native architectures and full cross-client tests with sanitizer/fuzz
+where supported. It would be a Blood/C hybrid, not independent pure Blood
+performance. No adapter is implemented or linked in this experiment.

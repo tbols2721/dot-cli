@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   experimental:
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -33,11 +33,13 @@ jobs:
           work=$(mktemp -d /tmp/blood-poc.XXXXXXXX)
           trap 'sudo rm -rf -- "$work"' EXIT
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 536870912 --max-time 120 "https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-$ARCH.tar.gz" -o "$work/archive"
-          python3 experiments/blood/ci/extract.py "$work/archive" "$work/toolchain" "$DIGEST"
+          python3 -I experiments/blood/ci/extract.py "$work/archive" "$work/toolchain" "$DIGEST"
           rm -- "$work/archive"
-          mkdir "$work/home" "$work/project"
-          cp experiments/blood/src/{package.blood,main.blood} "$work/project/"
+          mkdir "$work/home" "$work/project" "$work/reference"
+          cp experiments/blood/src/{package.blood,main.blood,model.blood} "$work/project/"
           cp experiments/blood/tests/test_experimental.py "$work/test.py"
+          cp experiments/blood/tests/test_model.py "$work/model-test.py"
+          cp -r dot_cli "$work/reference/"
           sudo chown -R nobody:nogroup "$work"
           # No credentials in child environment, no network, different UID
           # and PID namespace. No fallback if namespace isolation is unavailable.
@@ -57,4 +59,5 @@ jobs:
               timeout 120 "$compiler" lint
               timeout 120 "$compiler" build dotcli.main -o "$WORK/dot-cli"
               python3 -B "$WORK/test.py" "$WORK/dot-cli"
+              python3 -B "$WORK/model-test.py" "$WORK/reference" --binary "$WORK/dot-cli"
             '
