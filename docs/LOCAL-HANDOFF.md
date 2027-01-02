@@ -18,6 +18,49 @@ that wakes a personal dot. The [Codex platform](https://developers.openai.com/bl
 SDK and app-server expose a distinct coding harness, not a direct personal-dot
 conversation API. Reviewed 2027-01-01.
 
+## Architecture and trust boundary
+
+```mermaid
+sequenceDiagram
+    participant O as Owner at terminal
+    participant C as Dot CLI
+    participant I as Private local inbox
+    participant H as ChatGPT conversation
+    participant D as Existing dot on connected computer
+    O->>C: draft synthetic UTF-8 text
+    C->>I: write draft metadata and salted digest
+    C-->>O: escaped preview and request ID
+    O->>C: submit exact text + explicit confirmation
+    C->>I: validate digest, publish request without replacement
+    O->>H: explicit one-request read/reply instruction
+    H->>D: Owner-directed task through existing product
+    D->>C: read exact inbox and request ID
+    C->>I: read and validate submitted envelope
+    C-->>D: escaped request JSON and digest
+    D->>C: independently authored answer, ID + digest + confirmation
+    C->>I: publish correlated reply without replacement
+    O->>C: show or bounded follow
+    C->>I: validate all records for that ID
+    C-->>O: local result, not remote delivery/authentication
+```
+
+Only the owner-directed ChatGPT step connects the two sides; there is no
+CLI-to-ChatGPT network arrow. The CLI is a standard-library process on Linux,
+not an extension or plugin inside ChatGPT. Each local invocation acts on one
+explicit inbox and, after drafting, one request ID. It does not share state
+with the Codex probes or the mock adapter.
+
+The operating-system owner and root are inside the trust boundary.
+Another local UID must not be able to replace validated ancestors or read
+private files. Same-UID software, a compromised account or root is outside
+the protection supplied by these hashes and local mode checks: they can
+replace the draft, request, and reply consistently. Checksums detect
+accidental corruption, mismatch and wrong-ID replies; they are not signatures,
+attestation or evidence that a reply came from a particular assistant.
+Check the actual assistant's answer in ChatGPT if provenance matters. An
+owner must not grant wider filesystem, browser, credential or command access
+just to make the local demonstration work.
+
 ## Actual owner workflow
 
 Use the documented README commands, with `--json` before `local` for one safe
@@ -92,6 +135,25 @@ protocol, since its ID and salted request digest must match.
 - `deny`: deny unsubmitted draft only. Retraction after submission is not
   supported; the owner must decide separately how to handle stored files.
 
+The state is derived from the presence and validity of all four possible
+envelopes for the exact UUID; there is no mutable status file:
+
+| Valid files present | `show` state | Next allowed transition |
+|---|---|---|
+| draft only | `draft` | submit or deny |
+| draft + denied | `denied` | terminal; start a new draft to reconsider |
+| draft + request | `awaiting_manual_reply` | explicit reply; identical submit replay is a no-op |
+| draft + request + reply | `reply_available` | identical submit or reply replay is a no-op |
+| missing draft, reply without request, conflicting denial, malformed or mismatched file | error (exit 1) | inspect, no automatic repair |
+
+A `follow` on draft or denied returns that status immediately; it waits only
+while a valid submitted request lacks a reply. Exit 2 means that the bounded
+wait ended without a response, not that a remote service rejected the message.
+The receipt has `remote_delivery: false`, `automatic_wake: false` and
+`authenticated_reply: false` regardless of local state. Neither the protocol
+nor the CLI claims a creation timestamp, delivery timestamp, automatic
+retention or audit identity.
+
 No control types beyond those four exist. All input is data, never shell
 or a program. JSON is escaped on output even in the human mode; no raw
 terminal control sequences or clipboard/title changes.
@@ -125,13 +187,48 @@ owner can remove the dedicated synthetic inbox using normal file management
 after reviewing it. No automatic retention, encryption, secure erase, remote
 sender authentication or watcher is provided.
 
+### Recovery without weakening the boundary
+
+| Observation | Safe response |
+|---|---|
+| Private path or permission rejection | Confirm the chosen inbox is owned by the current UID, mode 0700, outside a checkout; confirm ancestors are root/current-UID owned and not group/world writable except root-owned sticky directories. Do not chmod unrelated ancestors, use administrator privileges, or switch to an untrusted directory to bypass a rejection. |
+| Lock busy | Let the current command finish and retry that exact command explicitly. No daemon is running. |
+| Interrupted submit/reply before final name was linked | A pending file may remain; inspect the known request with `show`. If it is valid but unanswered/draft, explicitly retry the same authorized bytes after checking the interrupted writer has stopped. |
+| Interrupted publication leaves a multiple-link final file | Stop. The CLI refuses it. Preserve the dedicated inbox for inspection/recovery outside this protocol; do not automatically unlink, overwrite, or rewrite the final name. A new dedicated synthetic inbox can be initialized for a fresh test. |
+| Duplicate submit or identical reply | This is a no-op; inspect `show` to verify the exact stored response. Changed reply, correlation mismatch and conflicting state fail closed. |
+| Corrupt or unsupported envelope | Stop and inspect the isolated synthetic inbox. There is no automated migration or fallback. Never treat an invalid response as an empty reply and silently create a replacement. |
+
+A permission-denied sandbox may represent ownership differently from the
+underlying authorized connected computer. That does not justify widening
+permissions; if the product offers a narrowly scoped authorized action,
+the owner may approve that exact action under its normal controls.
+The POC does not include a repair, export, cleanup or quota command.
+Storage use grows with explicit submissions/replies; use only a small,
+dedicated synthetic inbox and review it before manual cleanup.
+
 ## Tests and next integration
 
 Run `python3 -B -m unittest discover -s tests -v`. New tests drive the
 actual CLI across distinct processes, draft/review/submit, duplicate reply,
 concurrent operations, denial, response correlation, mutated/unsupported
 envelopes, bounded input/follow, invalid paths, links, FIFO, owner modes and
-control characters. They use only disposable synthetic files.
+control characters. They use only disposable synthetic files. The automated
+suite has no assistant or provider dependency. Reproduce the manual acceptance separately:
+
+1. Use `capabilities`, then initialize the chosen private inbox and run
+   draft/submit with a harmless question. `show` reports
+   `awaiting_manual_reply`; `follow --seconds 0` exits 2.
+2. Through the actual ChatGPT conversation, explicitly request the bounded
+   read and independently written answer on that same authorized computer.
+3. `follow --seconds 60` or `show` must now report `reply_available` for the
+   identical request ID and request digest. The answer must be the actual
+   text independently provided by the recipient; not a fixture imitating a
+   successful Dot response. All three delivery/authentication flags stay false.
+4. Repeating the identical reply must retain the same file bytes, inode,
+   length and modification time; a different reply to that ID must fail
+   without overwrite in an isolated synthetic test. Record success and
+   failure without publishing real machine paths, request IDs or message bodies.
+   Tests of local correlation do not establish identity authentication.
 
 Next, only with separate explicit scope and review, evaluate official
 [dot email](https://learn.chatgpt.com/docs/dots/channels#email-your-dot):
@@ -143,3 +240,11 @@ owner check. Do not implement a mailbox-wide search, broad OAuth,
 auto-forwarding or background polling here. A documented provider-native
 authorization flow, real recipient identity, reply provenance and a harmless
 owner-approved closed-loop test are prerequisites to any automated adapter.
+
+If a future Codex companion is added, use the documented SDK or app-server
+in a distinct adapter with the chosen workspace, native sandbox and approval
+flow, and explicit user confirmation. A Dot reply remains untrusted text;
+it never authorizes a Codex command or privileged action by itself. Test
+that a declined execution leaves the workspace unchanged. Do not use
+session-cookie extraction, reverse-engineered endpoints, desktop browsing
+history, token scraping or a new API agent in place of the existing dot.
