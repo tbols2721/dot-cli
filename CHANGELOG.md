@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add native Rust selected-Sent inspection, binding and status interoperability
+  with Python-prepared requests. No automatic mail access, sending, or provider
+  authentication; draft/prepare/export/reply remain Python in this stage.
+
 - Add a local manual file handoff POC: explicit reviewed request submission,
   one-request read, correlated reply, bounded follow and denial.
 - Keep the offline mock distinct; report actual capabilities without opening

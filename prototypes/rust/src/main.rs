@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod mail;
 mod protocol;
 mod storage;
 
@@ -300,6 +301,9 @@ fn execute(raw: Vec<String>) -> Result<(Value, bool)> {
     if options.len() == 1 && options[0] == "capabilities" {
         return Ok((protocol::capabilities(), false));
     }
+    if options.first().is_some_and(|x| x == "mail") {
+        return Ok((mail::execute(options)?, false));
+    }
     let a = args(options)?;
     let text = if matches!(a.action.as_str(), "draft" | "submit" | "reply") {
         Some(stdin_body()?)
@@ -315,10 +319,16 @@ fn main() -> ExitCode {
     // args_os avoids panicking on malformed UTF-8 environment/arguments.
     let raw: std::result::Result<Vec<_>, _> =
         env::args_os().skip(1).map(|x| x.into_string()).collect();
-    let (output, human, local) = match raw {
+    let (output, human, local, mail) = match raw {
         Ok(raw) => {
+            if raw == ["mail", "--help"] {
+                println!(
+                    "Selected Sent binding only (Python creates/prepares requests and imports replies). Usage: dot-cli-rust [--json] mail capabilities | mail --outbox ABSOLUTE_DIRECTORY show ID | inspect-sent ID | bind-sent ID --source-digest HEX --confirm. Selected .eml bytes on stdin; no send or mailbox access."
+                );
+                return ExitCode::SUCCESS;
+            }
             if raw == ["--help"] || raw == ["-h"] || raw == ["local", "--help"] {
-                println!("dot-cli-rust: local manual handoff only; Python owns the mock.
+                println!("dot-cli-rust: local manual handoff and selected Sent binding; Python owns draft/prepare/reply and the mock.
 \
                           Usage: dot-cli-rust [--json] capabilities
 \
@@ -332,10 +342,12 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             let human = raw.first().is_none_or(|x| x != "--json");
-            let local = raw.iter().any(|x| x == "local");
-            (execute(raw), human, local)
+            let command = raw.get(if human { 0 } else { 1 });
+            let local = command.is_some_and(|x| x == "local");
+            let mail = command.is_some_and(|x| x == "mail");
+            (execute(raw), human, local, mail)
         }
-        Err(_) => (Err("Arguments must be valid UTF-8."), false, false),
+        Err(_) => (Err("Arguments must be valid UTF-8."), false, false, false),
     };
     match output {
         Ok((value, pending)) => {
@@ -350,7 +362,7 @@ fn main() -> ExitCode {
         }
         Err(message) => {
             let _ = io::stderr().lock().write_all(
-                canonical(&json!({"error":message,"transport":"local-manual"})).as_bytes(),
+                canonical(&json!({"error":message,"transport":if mail{"mail-draft-import"}else{"local-manual"}})).as_bytes(),
             );
             ExitCode::from(1)
         }

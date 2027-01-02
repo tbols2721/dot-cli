@@ -29,7 +29,13 @@ the harness independently reconstruct the reviewed digest and canonical
 ASCII JSON with trailing LF. SHA-256 identifies bytes, not a sender,
 provider receipt or authorization.
 
-No native mail entry point currently claims this suite. A future candidate
+No native mail entry point currently claims this **full** suite.
+The Rust selected-Sent stage has a deliberately smaller, distinct actual
+native conformance harness, [mail_sent_binding.py](../conformance/mail_sent_binding.py).
+It reuses independent fixture/byte oracles, does not substitute for the
+full harness, and exercises Python preparation/reply with native Rust
+inspection, binding, and status. See [exact supported subset](../prototypes/rust/MAIL-SENT.md).
+ A future candidate
 must implement its own local state machine, storage, canonical records,
 consent and correlation. A narrowly shared, vetted, bounded RFC/MIME parser
 may be separately reviewed; it must not access the outbox or send mail or
