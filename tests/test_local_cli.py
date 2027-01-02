@@ -122,6 +122,16 @@ class ManualTests(unittest.TestCase):
         for timeout in ("-1", "61"):
             self.call("follow", rid, "--seconds", timeout, code=1)
 
+    def test_tampered_draft_byte_count_must_not_publish_request(self):
+        for delta in (-1, 1):
+            rid = self.draft()
+            draft = self.path(rid, "draft")
+            self.edit(draft, lambda x: x.update(bytes=x["bytes"] + delta))
+            saved = draft.read_bytes()
+            self.call("submit", rid, "--confirm", body=self.body, code=1)
+            self.assertFalse(self.path(rid, "request").exists())
+            self.assertEqual(draft.read_bytes(), saved)
+
     def test_corrupt_request_and_response(self):
         rid, digest = self.submitted()
         self.edit(self.path(rid,"request"), lambda x: x.update(body="changed"))
