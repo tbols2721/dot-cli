@@ -8,8 +8,8 @@ delivery or account-history access. The existing Python CLI remains intact.
 
 ## Build and use
 
-Linux x86-64 or AArch64, Rust 1.88+ (tested separately on actual native
-toolchains). Build in an isolated checkout and use isolated Cargo and target
+Linux x86-64 or AArch64, declared minimum Rust 1.88 (actual tests used
+1.97.1 and 1.100.0 respectively; the minimum itself is not yet tested). Build in an isolated checkout and use isolated Cargo and target
 directories. Keep actual inbox directories private, outside any Git
 checkout. No system installation is required. Use already installed trusted
 toolchains; do not execute arbitrary downloaded installers.
@@ -23,9 +23,10 @@ BIN="$(pwd)/prototypes/rust/target/release/dot-cli-rust"
 "$BIN" --json capabilities
 python3 -B conformance/local_protocol.py --reference ./dot-cli --candidate "$BIN"
 # Optional comparable benchmark: compile the small fixture launcher.
-cc -O2 -std=c17 -Wall -Wextra -Werror conformance/measure.c -o /tmp/dot-cli-benchmark-measure
+MEASURE_DIR=$(mktemp -d)
+cc -O2 -std=c17 -Wall -Wextra -Werror conformance/measure.c -o "$MEASURE_DIR/measure"
 python3 -B conformance/local_protocol.py --reference ./dot-cli --candidate "$BIN" \
-  --benchmark 20 --measure /tmp/dot-cli-benchmark-measure
+  --benchmark 20 --measure "$MEASURE_DIR/measure"
 ```
 
 If CARGO_TARGET_DIR is set, use the binary in that exact target directory.
@@ -119,3 +120,38 @@ the contract independently before calling it a usable client. Python
 remains the independent reference and entry point currently shipped. None
 of the languages solves access authorization, identity, insecure local
 ownership, protocol correctness or provider consent by itself.
+
+### Actual dual-architecture check
+
+Source commit `a16e1fba8a0893bc6746e76ec8aad82ac98062b6`, tree
+`dad929618ce4c9375c2a44384f32930fb612954a`. Same lockfile SHA-256
+`9dac45c85ecd0cf3fff91c5b4efa52fb05854c830ffa841d382428bf2b81b2dd`
+on both. Native tests ran against the actual release-mode executables, not
+a cross-compiled binary under emulation. Tested on separate local machines
+and toolchain versions, not a controlled hardware comparison.
+
+| Architecture | Rust compiler | Rust unit | cross-client | stripped optimized binary bytes |
+|---|---|---:|---:|---:|
+| x86-64 Linux | 1.97.1 | 2/2 | 7/7 | 517,280 |
+| AArch64 Linux | 1.100.0 | 2/2 | 7/7 | 463,768 |
+
+Both optimized builds used Cargo --locked and --offline, after fetching
+the checksum-pinned registry crates. Their shared 31-version OSV query
+returned zero advisory IDs and no pagination. Actual executable hashes:
+x86-64 `5e37b4425cdcd07cdc7667d80bcc3b789d6a47dd08928d530ee26b5ec9ae89dd`;
+AArch64 `bc3e19ef1b31966d1189caccb333a9aab353a774461c02f27a0ff8f449988df9`.
+These identify local experimental builds only; there is no signed or released
+package, bit-for-bit cross-machine reproducibility or independent binary
+security certification.
+
+| Architecture / client | caps median wall ms | show median wall ms | caps p95 / show p95 wall ms | caps / show median CPU ms | caps / show median peak RSS KiB |
+|---|---:|---:|---:|---:|---:|
+| x86-64 Python ref | 19.855 | 20.210 | 21.661 / 21.230 | 19.809 / 20.160 | 22,440 / 22,818 |
+| x86-64 Rust | 0.311 | 0.327 | 0.566 / 0.669 | 0.292 / 0.306 | 1,998 / 1,998 |
+| AArch64 Python ref | 35.970 | 36.305 | 37.169 / 38.138 | 35.799 / 36.137 | 18,844 / 18,844 |
+| AArch64 Rust | 0.698 | 0.595 | 0.920 / 1.105 | 0.665 / 0.526 | 1,750 / 1,764 |
+
+Twenty launches per action and implementation. No disk-cache flush; OS
+scheduling, different machines and runtimes affect these figures. The
+smaller process startup/peak-RSS costs here do not establish that Rust is
+more secure, or predict actual mail/Dot latency.
