@@ -165,6 +165,23 @@ class Contract(unittest.TestCase):
         p=self.path(rid,"reply");obj=json.loads(p.read_bytes());obj["body"]="changed";p.write_bytes(canonical(obj))
         self.call(CANDIDATE,"show",rid,code=1)
 
+    def test_tampered_draft_count_before_publication(self):
+        for impl in (REFERENCE, CANDIDATE):
+            for delta in (-1, 1):
+                rid, _ = self.draft(impl)
+                path = self.path(rid, "draft")
+                obj = self.inspect(rid, "draft")
+                obj["bytes"] += delta
+                raw = canonical(obj)
+                path.write_bytes(raw)
+                before = path.stat()
+                self.call(impl, "submit", rid, "--confirm", body=BODY, code=1)
+                self.assertFalse(self.path(rid, "request").exists())
+                after = path.stat()
+                self.assertEqual(path.read_bytes(), raw)
+                self.assertEqual((before.st_ino, before.st_mtime_ns, before.st_ctime_ns),
+                                 (after.st_ino, after.st_mtime_ns, after.st_ctime_ns))
+
     def test_inbox_and_file_boundaries(self):
         target=self.root/"outside";target.write_bytes(b"untouched");target.chmod(0o600)
         for make in (lambda p:p.symlink_to(target),lambda p:os.link(target,p),lambda p:os.mkfifo(p,0o600)):

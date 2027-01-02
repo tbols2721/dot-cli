@@ -157,6 +157,21 @@ the same protocol worked on both actual native instruction sets. Blood
 is not included in this performance table unless independently proved
 against the same complete protocol with matching fixture and measurement.
 
+## Shared v1 corruption regression
+
+The Python reference previously checked the salted request digest before
+publishing a reviewed request but did not independently compare the
+recorded draft byte count. The new fixture preserves the body and digest
+while changing only the canonical draft count by plus or minus one.
+Actual old reference returned success and published a request that a
+subsequent load would reject. The corrected reference refuses before
+request publication, matching the existing Rust, C and C++ clients.
+The common harness adds an eighth test group that exercises both clients
+and asserts no request exists and the draft's bytes, inode, modification
+and change timestamps are unchanged. This detects inconsistent local
+data; it does not authenticate the owner or protect against a process
+with the same UID that can deliberately re-create matching fields.
+
 ## Blood experiment (separate coverage class)
 
 The [exact one-time native experiment](https://github.com/tbols2721/dot-cli/actions/runs/53226333601)

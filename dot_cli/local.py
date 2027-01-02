@@ -301,7 +301,8 @@ def run(args, body=None):
         if action == "submit":
             if denied:
                 fail("Draft denied. Create a new draft.")
-            if not hmac.compare_digest(checksum(body, draft["salt"]), draft["digest"]):
+            if (len(body_bytes(body)) != draft["bytes"]
+                    or not hmac.compare_digest(checksum(body, draft["salt"]), draft["digest"])):
                 fail("Payload differs from reviewed draft. Nothing written.")
             if req is None:
                 publish(fd, rid, "request", envelope(rid, "request", body=body,
