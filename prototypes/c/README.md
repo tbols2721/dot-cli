@@ -70,3 +70,17 @@ The mode checks do not defend against root/current-user software, malicious
 same-UID modification, ACL mount-policy deviations, or nonlocal filesystems.
 Checksums are integrity/correlation only; never authentication. A bounded
 follow may incur the final two-second directory lock acquisition.
+
+### Local measurement (x86_64)
+
+Normal and ASan/UBSan binaries passed all seven shared synthetic conformance
+groups, including both directions of Python interoperability, exact maximum
+NUL payload, links/FIFO/corruption and concurrent duplicate reply. Direct
+C/C++ round trips also passed all seven groups. Each benchmark samples 20
+fresh processes, no disk-cache flush, using the shared small native launcher
+to avoid inheriting Python's memory high-water mark. Measured median wall
+time / CPU / peak RSS: Python capabilities 19.831 / 19.794 ms / 22556 KiB,
+C capabilities 0.631 / 0.605 ms / 5576 KiB; Python show
+20.358 / 20.303 ms / 22908 KiB, C show 1.429 / 1.407 ms / 7224 KiB.
+These are local synthetic startup costs, not overall product latency or
+proof of security. Physical or remote transport is not part of this POC.
