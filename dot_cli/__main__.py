@@ -20,6 +20,21 @@ class UserError(Exception):
     pass
 
 
+class SafeArgumentParser(argparse.ArgumentParser):
+    """Refuse parser errors without printing untrusted option/argument text."""
+
+    def error(self, message):
+        # argparse formats the original argv into its error before this
+        # dispatch boundary. Never emit that diagnostic; nested parsers
+        # inherit this class through add_subparsers' default parser_class.
+        diagnostic = "Invalid command or arguments; use --help."
+        if sys.argv[1:2] == ["--json"]:
+            output = json.dumps({"error": diagnostic, "kind": "usage"})
+        else:
+            output = "dot-cli: " + diagnostic
+        self.exit(2, output + "\n")
+
+
 def clean(text):
     output = []
     for ch in text:
@@ -192,7 +207,7 @@ def run(args, conn):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="dot-cli", description="Mock and local manual handoff; never sends externally.")
+    parser = SafeArgumentParser(prog="dot-cli", description="Mock and local manual handoff; never sends externally.")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("draft", help="preview bounded UTF-8 stdin; retain metadata only")
@@ -205,11 +220,28 @@ def main():
         sub.add_parser(command)
     from . import local
     local.add_parser(sub)
+    from . import mail
+    mail.add_parser(sub)
     sub.add_parser("capabilities", help="report supported local features without opening any state")
     args = parser.parse_args()
     if args.command == "capabilities":
         print(json.dumps(local.capabilities(), ensure_ascii=True, indent=None if args.json else 2))
         return 0
+    if args.command == "mail":
+        try:
+            result = mail.invoke(args, payload)
+            if isinstance(result, bytes):
+                sys.stdout.buffer.write(result)
+                return 0
+        except (UserError, local.LocalError, mail.MailError, OSError, ValueError,
+                TypeError, RecursionError, OverflowError) as exc:
+            msg = str(exc) if isinstance(exc, (UserError, local.LocalError, mail.MailError)) else "Mail draft/import error; check the input and private outbox."
+            print(json.dumps({"error": msg, "transport": mail.TRANSPORT}) if args.json else msg, file=sys.stderr)
+            return 1
+        if not args.json:
+            print("MAIL DRAFT/SELECTED IMPORT ONLY — no send, mailbox access or authenticated reply")
+        print(json.dumps(result, ensure_ascii=True, indent=None if args.json else 2))
+        return 2 if args.mail_action == "follow" and result["state"] == "prepared_not_sent" else 0
     if args.command == "local":
         try:
             if args.local_action in ("submit", "reply") and not args.confirm:

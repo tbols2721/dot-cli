@@ -106,11 +106,24 @@ The original Python CLI remains the reference. Independent Rust, C17 and
 C++20 prototypes implement the same **local manual** wire protocol, not
 a direct or automatic messaging API. See [common conformance, native
 measurements and tradeoffs](docs/NATIVE-EXPERIMENTS.md). These are source
-experiments, not released replacement clients. A separate experimental
+experiments, not released replacement clients. The [assembly/C hybrid](prototypes/assembly/README.md)
+implements an actual native value-only decision core for x86-64 and AArch64,
+with the independently reviewed C primitive adapter; it is not a pure-assembly
+parser, a separate direct API or a released executable. A separate experimental
 Blood investigation has a verified dual-architecture synthetic state model,
 not a working local handoff. See [exact experiment evidence and remaining
 safety gates](experiments/blood/BLOOD-POC.md). No Blood compiler runs in
 ordinary CI or on the owner computer.
+
+## Prepared email and selected reply (local prototype)
+
+For a Dot whose official email channel is already connected, the Python
+CLI can prepare a single reviewed RFC message and import one deliberately
+selected reply locally. The owner separately sends through an existing
+authenticated mail client. The CLI never sends, launches a mail client,
+reads a mailbox or authenticates email provenance. No live provider
+compatibility has been verified. See the [exact commands and boundaries](docs/MAIL-ADAPTER.md)
+and [six-family production roadmap](docs/PRODUCTION-ROADMAP.md).
 
 ## Interoperability probes (available)
 
