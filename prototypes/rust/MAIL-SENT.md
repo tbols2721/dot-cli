@@ -173,13 +173,35 @@ eight raw digest tamper variants and terminal-output refusal. Existing
 local-manual eight cross-client tests passed; unchanged full Python/Python
 mail harness eight groups and offline Python 46 tests passed. Python self
 comparison is not native full-mail coverage. No physical mail client was
-tested. No native sanitizer or ARM64 result is implied unless separately
-recorded for this exact source.
+tested. The exact independently approved source
+`1c9739b4d7ad369d1f6f500f7ebbebf4bf102820` (tree
+`1a04c2354a6e3b541b79989279336930b4e3124e`) also passed actual native AArch64
+Linux Rust 1.100.0, locked offline: 6/6 units, strict Clippy, release-mode
+build, 8/8 scoped Sent and 8/8 local-manual cross-client groups. Native
+ARM64 executable SHA-256
+`3ea15d83aea5cd84845091d5e019365640a64b0bdca7dba66b11cbfe203d3afe`.
+The existing secure staging helper independently produced a byte-identical
+exclusive single-link executable on both x86-64 and AArch64; actual native
+ELF identity checks and the exact proposed eight-group staged selected-Sent
+invocation passed on both. x86-64 staged executable SHA-256
+`1a3b5d95bab46e99d683faca587ac9239bb7a1f3e14e1300b11005068c861d5d`;
+ARM64 staged digest identical to its Cargo product above. Direct ARM ELF
+inspection found native PIE, nonexecutable RW stack, RELRO and
+immediate binding, no runtime search path; existing C-family checker
+expects different linked libraries and is not a Rust hardening test.
+No Rust sanitizer, physical mail or production package acceptance claim.
+Independent differential review of 77 additional exact synthetic inputs
+found no Rust-only accepts after the narrow correction (three deliberate
+stricter refusals).
 
 The full native mail acceptance remains a future gate; current scoped
-harness is not substituted for it. Existing protected CI, release and
-secret policies unchanged. No new action, publication job or hosted
-capability claim introduced. Before actual release, independently review
+harness is not substituted for it. The existing x86-64 and AArch64 native
+jobs now run the eight focused groups using their already staged,
+byte-compared and identity-checked Rust binary, and require all six Rust
+units; all prior common-pair, C-family, assembly and sanitizer gates
+remain. Exact CI success must be observed after protected PR/main
+execution; no new context, dependency, permission, publication job or
+hosted capability claim is introduced. Before actual release, independently review
 exact source/lock and actual both architecture builds, run scoped and
 existing local-manual tests with held filesystem assumptions, and retain
 all existing required strict tests. Full native draft/preparation and

@@ -50,11 +50,16 @@ pass on this partial candidate; its true capability flags intentionally
 report no native preparation or reply import. Use the scoped actual process
 test `python3 -B conformance/mail_sent_binding.py --reference ./dot-cli --candidate "$BIN"`
 after a locked offline native build; see [exact contract and local evidence](prototypes/rust/MAIL-SENT.md).
-The existing local-manual native matrix, Python offline tests and all
-required hosted contexts are unchanged. The focused mail suite is not yet
-a required hosted context; review and add it separately before claiming
-hosted native selected-Sent assurance. No release, signing, secrets or live
-mail workflow is introduced.
+The existing dual-architecture native job now invokes this eight-group
+suite on the exact staged, byte-compared single-link Rust executable and
+requires six actual Rust unit tests (the prior two plus four mail tests).
+The existing ten local-manual pair groups, ELF/assembly and sanitizer
+checks, Python offline tests, strict context names, runner/toolchain pins
+and permissions are unchanged. The scoped suite is an additional gate
+inside each existing native context, not a new context. Hosted success for
+this new source requires actual protected PR/main runs; no prior local
+result substitutes. No release, signing, secrets or live mail workflow
+is introduced.
 
 ## Local reproduction
 

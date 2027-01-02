@@ -9,7 +9,9 @@ languages, not to give any program a broader assistant identity, provider
 credentials, command execution or remote authority. See the exact
 [protocol and trust boundary](LOCAL-HANDOFF.md). Native clients accurately
 report `mock: false`, `local_manual: true`, and no automatic wake, remote
-delivery, authenticated reply, direct API, email adapter or Codex adapter.
+delivery, authenticated reply, direct API, email transport or Codex adapter.
+The later [bounded Rust selected-Sent adapter](../prototypes/rust/MAIL-SENT.md)
+shares local mail receipts with Python; it is not email transport or full mail parity.
 
 | Language | Source and present status | Main tradeoff |
 |---|---|---|
@@ -223,7 +225,9 @@ actual check success, not merely workflow source.
   ET_DYN, machine value) and full existing C-family ELF policy for C, C++ and
   assembly/C; Rust does not link against the C-family Jansson policy.
   Record binary SHA-256, not reproducible cross-run equality.
-- Run Rust's two actual unit tests, the three-group assembly decision
+- Run Rust's six actual unit tests (two existing local-protocol and four
+  selected-Sent units), the eight-group scoped selected-Sent cross-client
+  fixture on the staged Rust executable and Python reference, and the three-group assembly decision
   test including its 40,960 bounded triples, and the actual separately
   linked refusing adapter test. Run the common eight-group protocol
   test for each of the ten unique pairs among Python, Rust, C, C++ and
@@ -236,10 +240,10 @@ actual check success, not merely workflow source.
   with ASan/UBSan and no sanitizer recovery, check actual native ELF
   and linked sanitizer runtimes, then repeat four common-pair suites
   and the two C/C++ extended suites. This does not instrument the
-  assembly leaf or assert Rust extended parser parity. Neither the
-  Blood finite model nor selected-mail is included in this native
-  local-protocol gate; the Python `offline` check covers local mail
-  fixture tests, not live transport.
+  assembly leaf or assert Rust full mail parity. The separate eight-group
+  selected-Sent subset does not establish full native mail support; the
+  Blood finite model remains outside the native gate. The Python `offline`
+  check covers local mail fixture tests, not live transport.
 - Any failed compiler, missing binary, unexpected architecture, test
   count, fixture assertion or sanitizer result fails the corresponding
   job. Do not bypass or retry blindly. Packaging, dependency/license
