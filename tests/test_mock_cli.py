@@ -90,6 +90,7 @@ class MockTests(unittest.TestCase):
     def test_insecure_dir_and_symlink_db(self):
         path = self.root / "dot-cli"
         path.mkdir(mode=0o755)
+        path.chmod(0o755)  # Deliberately unsafe fixture, independent of parent umask.
         self.call("tasks", success=False)
         path.chmod(0o700)
         other = self.root / "outside"

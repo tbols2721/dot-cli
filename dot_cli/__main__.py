@@ -1,4 +1,4 @@
-"""Mock transport only. No network access, account configuration or credentials."""
+"""Independent mock and local manual handoff; no network or credentials."""
 import argparse
 import hashlib
 import hmac
@@ -192,7 +192,7 @@ def run(args, conn):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="dot-cli", description="Mock-only; never sends externally.")
+    parser = argparse.ArgumentParser(prog="dot-cli", description="Mock and local manual handoff; never sends externally.")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("draft", help="preview bounded UTF-8 stdin; retain metadata only")
@@ -203,7 +203,27 @@ def main():
             p.add_argument("--confirm", action="store_true")
     for command in ("tasks", "status"):
         sub.add_parser(command)
+    from . import local
+    local.add_parser(sub)
+    sub.add_parser("capabilities", help="report supported local features without opening any state")
     args = parser.parse_args()
+    if args.command == "capabilities":
+        print(json.dumps(local.capabilities(), ensure_ascii=True, indent=None if args.json else 2))
+        return 0
+    if args.command == "local":
+        try:
+            if args.local_action in ("submit", "reply") and not args.confirm:
+                raise local.LocalError("Explicit --confirm required. Nothing written.")
+            body = payload() if args.local_action in ("draft", "submit", "reply") else None
+            result = local.run(args, body)
+        except (UserError, local.LocalError, OSError, ValueError, RecursionError) as exc:
+            msg = str(exc) if isinstance(exc, (UserError, local.LocalError)) else "Local inbox error; check path, ownership and envelope integrity."
+            print(json.dumps({"error": msg, "transport": local.TRANSPORT}) if args.json else msg, file=sys.stderr)
+            return 1
+        if not args.json:
+            print("LOCAL MANUAL HANDOFF ONLY — no remote delivery, automatic wake or authenticated reply")
+        print(json.dumps(result, ensure_ascii=True, indent=None if args.json else 2))
+        return 2 if args.local_action == "follow" and result["state"] == "awaiting_manual_reply" else 0
     try:
         conn = connect()
         try:
