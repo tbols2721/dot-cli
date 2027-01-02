@@ -340,7 +340,11 @@ Args parse(int argc,char **argv,int i){
         if(key=="--confirm"&&(a.action=="submit"||a.action=="reply")&&!a.confirm)a.confirm=true;
         else if(key=="--request-digest"&&a.action=="reply"&&!seen_digest&&i<argc){a.digest=argv[i++];seen_digest=true;}
         else if(key=="--seconds"&&a.action=="follow"&&!seen_seconds&&i<argc){
-            std::string_view n=argv[i++];if(!n.empty()&&n.front()=='+')n.remove_prefix(1);
+            std::string_view n=argv[i++];
+            if(!n.empty()&&n.front()=='+'){
+                n.remove_prefix(1);
+                if(n.empty()||n.front()=='-'||n.front()=='+')fail("Follow timeout must be 0–60 seconds.");
+            }
             auto result=std::from_chars(n.data(),n.data()+n.size(),a.seconds);
             if(result.ec!=std::errc{}||result.ptr!=n.data()+n.size()||a.seconds<0||a.seconds>60)fail("Follow timeout must be 0–60 seconds.");
             seen_seconds=true;
