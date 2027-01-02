@@ -63,7 +63,7 @@ PY
 # Cargo must consume only the setup step's lockfile-pinned dependency data.
 # This is Cargo offline resolution, not an OS network sandbox.
 cargo "+$rust_version" test --locked --offline --manifest-path prototypes/rust/Cargo.toml 2>&1 | tee "$root/logs/rust-tests.log"
-grep -Eq '^test result: ok\. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;' "$root/logs/rust-tests.log"
+grep -Eq '^test result: ok\. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;' "$root/logs/rust-tests.log"
 cargo "+$rust_version" build --release --locked --offline --manifest-path prototypes/rust/Cargo.toml
 # Cargo may hard-link its release product into deps. Keep the strict single-
 # link guard by testing a byte-identical, exclusively staged fresh copy.
@@ -79,10 +79,12 @@ done
 # The Rust binary is independently built from the locked crate, not linked
 # to Jansson/OpenSSL; do not apply the C-family library policy to it.
 sha256sum "$rust" "$c" "$cpp" "$assembly"
-# Only bounded native selected-Sent and selected-reply subsets, not full mail/delivery.
+# Local file-mail protocol and focused stages only; no actual mail delivery.
 # Use the exact staged Rust executable already byte-compared and identity-checked.
 run_count rust-selected-sent 8 python3 -B conformance/mail_sent_binding.py --reference "$reference" --candidate "$rust"
 run_count rust-selected-reply 8 python3 -B conformance/mail_selected_reply.py --reference "$reference" --candidate "$rust"
+run_count rust-mail-prepare 8 python3 -B conformance/mail_prepare.py --reference "$reference" --candidate "$rust"
+run_count rust-mail-full-local 8 python3 -B conformance/mail_protocol.py --reference "$reference" --candidate "$rust"
 run_count assembly-core 3 python3 -B prototypes/assembly/test_decision.py prototypes/assembly/decision-test.so -v
 python3 -B prototypes/assembly/test_adapter_gate.py "$reference" "$src/prototypes/assembly/reject-probe"
 
@@ -127,4 +129,4 @@ pair c-cpp-sanitized "$san/c" "$san/cpp"
 pair python-assembly-sanitized "$reference" "$san/assembly"
 extended c-sanitized-extended "$san/c" "$san/cpp"
 extended cpp-sanitized-extended "$san/cpp" "$san/c"
-printf '\nPASS %s: 10 real pair groups (8 tests each), C/C++ hardening, Rust unit and scoped selected-Sent/reply, assembly core/reject, and sanitizer suites.\n' "$arch"
+printf '\nPASS %s: 10 real pair groups (8 tests each), C/C++ hardening, Rust unit and full local-file mail + three scoped mail suites, assembly core/reject, and sanitizer suites.\n' "$arch"

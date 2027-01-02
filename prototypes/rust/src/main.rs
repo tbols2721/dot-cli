@@ -7,7 +7,7 @@ use protocol::{LIMIT, Result, base, body, canonical, check_id, digest, is_hex, s
 use serde_json::{Value, json};
 use std::{
     env,
-    io::{self, Read, Write},
+    io::{self, IsTerminal, Read, Write},
     process::ExitCode,
     thread,
     time::{Duration, Instant},
@@ -292,17 +292,21 @@ fn run(a: &Args, text: Option<String>) -> Result<Value> {
     Ok(result)
 }
 
-fn execute(raw: Vec<String>) -> Result<(Value, bool)> {
+fn execute(raw: Vec<String>) -> Result<(mail::Output, bool)> {
     let options = if raw.first().is_some_and(|x| x == "--json") {
         &raw[1..]
     } else {
         &raw[..]
     };
     if options.len() == 1 && options[0] == "capabilities" {
-        return Ok((protocol::capabilities(), false));
+        return Ok((protocol::capabilities().into(), false));
     }
     if options.first().is_some_and(|x| x == "mail") {
-        return Ok((mail::execute(options)?, false));
+        return mail::execute(
+            options,
+            raw.first().is_some_and(|x| x == "--json"),
+            io::stdout().is_terminal(),
+        );
     }
     let a = args(options)?;
     let text = if matches!(a.action.as_str(), "draft" | "submit" | "reply") {
@@ -312,7 +316,7 @@ fn execute(raw: Vec<String>) -> Result<(Value, bool)> {
     };
     let output = run(&a, text)?;
     let pending = a.action == "follow" && output["state"] == "awaiting_manual_reply";
-    Ok((output, pending))
+    Ok((output.into(), pending))
 }
 
 fn main() -> ExitCode {
@@ -323,12 +327,12 @@ fn main() -> ExitCode {
         Ok(raw) => {
             if raw == ["mail", "--help"] {
                 println!(
-                    "Selected Sent binding and selected reply import (Python creates/prepares requests). Usage: dot-cli-rust [--json] mail capabilities | mail --outbox ABSOLUTE_DIRECTORY show ID | inspect-sent ID | bind-sent ID --source-digest HEX --confirm | inspect-reply ID | import-reply ID --source-digest HEX --confirm. Selected .eml bytes on stdin; no send or mailbox access."
+                    "Local prepared mail file exchange; no send or mailbox access. Usage: dot-cli-rust [--json] mail capabilities | mail --outbox ABSOLUTE_DIRECTORY ACTION. Actions: init | draft --from ADDRESS --to ADDRESS | prepare ID --request-digest HEX --confirm | deny ID | compose ID | export ID --confirm (nonterminal stdout, no --json) | show ID | follow ID [--seconds 0..60] | inspect-sent ID | bind-sent ID --source-digest HEX --confirm | inspect-reply ID | import-reply ID --source-digest HEX --confirm. Draft/prepare text and selected .eml bytes on stdin."
                 );
                 return ExitCode::SUCCESS;
             }
             if raw == ["--help"] || raw == ["-h"] || raw == ["local", "--help"] {
-                println!("dot-cli-rust: local manual handoff, selected Sent binding and selected reply import; Python owns mail draft/prepare and the mock.
+                println!("dot-cli-rust: local manual handoff and local prepared mail files; Python owns the mock. No delivery.
 \
                           Usage: dot-cli-rust [--json] capabilities
 \
@@ -355,7 +359,11 @@ fn main() -> ExitCode {
             if human && local && stdout.write_all(b"LOCAL MANUAL HANDOFF ONLY - no remote delivery, automatic wake or authenticated reply\n").is_err() {
                 return ExitCode::from(1);
             }
-            if stdout.write_all(canonical(&value).as_bytes()).is_err() {
+            let written = match value {
+                mail::Output::Json(v) => stdout.write_all(canonical(&v).as_bytes()),
+                mail::Output::Wire(bytes) => stdout.write_all(&bytes),
+            };
+            if written.is_err() {
                 return ExitCode::from(1);
             }
             ExitCode::from(if pending { 2 } else { 0 })

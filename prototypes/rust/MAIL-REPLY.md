@@ -1,5 +1,10 @@
 # Native selected-reply stage
 
+This records the earlier independently reviewed selected-reply milestone at
+protected main `131f659`. Current preparation, capabilities and full local
+contract are documented in [MAIL-PREPARE.md](MAIL-PREPARE.md). Historical
+command limits below describe that earlier stage.
+
 This is a bounded, locally executed native Rust implementation of the
 selected-reply part of the Python mail protocol. It is not a mail transport,
 mailbox client, provider identity verifier, universal RFC parser, installable

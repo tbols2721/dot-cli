@@ -52,11 +52,12 @@ class SentBindingContract(unittest.TestCase):
         cap = self.call(m.CAND, "capabilities")
         self.assertIs(cap["selected_sent_binding"], True)
         self.assertIs(cap["selected_reply_import"], True)
-        for k in ("prepare_rfc5322", "mail_client_invocation",
+        self.assertIs(cap["prepare_rfc5322"], True)
+        for k in ("mail_client_invocation",
                   "email_transport", "mailbox_access", "automatic_send", "direct_dot_api"):
             self.assertIs(cap[k], False)
         before = self.inventory()
-        for action in ("draft", "prepare", "export", "compose", "send"):
+        for action in ("send", "mailbox", "login"):
             self.call(m.CAND, action, "00000000-0000-4000-8000-000000000000", code=1)
         self.assertEqual(self.inventory(), before)
 

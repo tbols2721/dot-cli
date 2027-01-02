@@ -117,18 +117,19 @@ ordinary CI or on the owner computer.
 
 ## Prepared email and selected reply (local prototype)
 
-The Rust client supports bounded local selected-Sent binding and
-selected-reply import (`mail capabilities`, `show`, `inspect-sent`,
-`bind-sent`, `inspect-reply`, `import-reply`). It reads Python-prepared
-records and writes canonical correlated local receipts. Python still owns
-mail draft, prepare, export, compose, deny and follow. These native stages
-are not full mail interoperability or delivery. See
-[Rust selected-reply scope and tests](prototypes/rust/MAIL-REPLY.md) and the
-[earlier Sent stage](prototypes/rust/MAIL-SENT.md).
+The Rust client implements the complete bounded local mail-file command
+lifecycle defined by the Python reference, including review, preparation,
+exact export, denial, selected-Sent binding, selected-reply intake, and
+local follow. It does not send, open a mailbox, invoke a mail client, or
+authenticate provenance. The native parser intentionally refuses some
+richer RFC syntax and export after any imported reply. See
+[Rust local mail-file lifecycle](prototypes/rust/MAIL-PREPARE.md) for commands,
+limits and test gates, plus earlier [Sent](prototypes/rust/MAIL-SENT.md)
+and [reply](prototypes/rust/MAIL-REPLY.md) stages.
 
 
 For a Dot whose official email channel is already connected, the Python
-CLI can prepare a single reviewed RFC message and import one deliberately
+and Rust CLI can prepare a single reviewed RFC message and import one deliberately
 selected reply locally. The owner separately sends through an existing
 authenticated mail client. The CLI never sends, launches a mail client,
 reads a mailbox or authenticates email provenance. No live provider

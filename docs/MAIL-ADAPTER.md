@@ -32,7 +32,10 @@ limited capabilities, not full email transport.
 `dot-cli mail --outbox ABS export ID --confirm` emits the prepared draft
 bytes to non-terminal stdout for deliberate handoff into the user's
 mail client. No program executes, sends or queries mail. Use a private
-file created with `umask 077`. Preview and confirm From, To, subject and
+file created with `umask 077`. Stdout is not an atomic file transaction:
+a sink I/O failure can leave a partial export. Never use or send an
+unsuccessful export; discard only your own partial output, then review
+before deciding whether to export again. Preview and confirm From, To, subject and
 body before sending. A local generated Message-ID is a correlation token;
 if a mail client replaces it, the strict reply path refuses unless the
 owner first reviews and binds an exact selected Sent copy as described

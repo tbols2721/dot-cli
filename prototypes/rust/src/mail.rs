@@ -1,4 +1,4 @@
-//! Bounded selected Sent binding and reply import. No mail transport or provider authentication.
+//! Bounded local mail lifecycle. No mail transport or provider authentication.
 //! This is a native, deliberately restricted counterpart to Python mail.py.
 use crate::{
     protocol::{self, LIMIT, Result, body, canonical, check_id, digest, hex, is_hex, shape},
@@ -9,6 +9,8 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     io::{self, Read},
+    thread,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 const RAW_LIMIT: usize = 256 * 1024;
@@ -25,9 +27,9 @@ fn base(state: &str) -> Value {
 }
 fn capabilities() -> Value {
     let mut value = base("capabilities");
-    // Never imply the entire Python mail surface is implemented.
+    // Local prepared file exchange only; no remote delivery or identity.
     for (k, v) in [
-        ("prepare_rfc5322", false),
+        ("prepare_rfc5322", true),
         ("selected_reply_import", true),
         ("selected_sent_binding", true),
         ("mail_client_invocation", false),
@@ -187,6 +189,73 @@ fn checked_date(s: &str) -> bool {
     let y = year - 1;
     let before = 365 * y + y / 4 - y / 100 + y / 400;
     (before + days[..m].iter().sum::<u32>() + day) % 7 == w as u32
+}
+// UTC wall-clock metadata, not trusted time or delivery proof. Bounded
+// proleptic Gregorian conversion with the same 4-digit RFC date grammar as
+// checked_date; no external executable/timezone library or unsafe FFI.
+fn utc_date(seconds: u64) -> Result<String> {
+    const WEEK: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const MONTH: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    fn leap(y: u64) -> bool {
+        y.is_multiple_of(4) && (!y.is_multiple_of(100) || y.is_multiple_of(400))
+    }
+    let mut days = seconds / 86400;
+    let weekday = WEEK[((days % 7 + 4) % 7) as usize];
+    let clock = seconds % 86400;
+    let mut year = 1970;
+    // Bounded even if the local clock is invalid (year > 9999).
+    while year <= 9999 {
+        let n = if leap(year) { 366 } else { 365 };
+        if days < n {
+            break;
+        }
+        days -= n;
+        year += 1;
+    }
+    if year > 9999 {
+        return Err(ERROR);
+    }
+    let counts = [
+        31,
+        if leap(year) { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    let mut month = 0;
+    while month < counts.len() && days >= counts[month] {
+        days -= counts[month];
+        month += 1;
+    }
+    let name = MONTH.get(month).ok_or(ERROR)?;
+    let result = format!(
+        "{weekday}, {:02} {name} {year:04} {:02}:{:02}:{:02} +0000",
+        days + 1,
+        clock / 3600,
+        (clock % 3600) / 60,
+        clock % 60
+    );
+    if !checked_date(&result) {
+        return Err(ERROR);
+    }
+    Ok(result)
+}
+fn now_date() -> Result<String> {
+    utc_date(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| ERROR)?
+            .as_secs(),
+    )
 }
 fn b64_encode(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -835,59 +904,248 @@ fn raw_input() -> Result<Vec<u8>> {
     }
     Ok(bytes)
 }
-pub fn execute(input: &[String]) -> Result<Value> {
-    // The caller already removed optional --json. No other mail action,
-    // provider transport or automatic access exists in this native stage.
+pub enum Output {
+    Json(Value),
+    Wire(Vec<u8>),
+}
+impl From<Value> for Output {
+    fn from(value: Value) -> Self {
+        Self::Json(value)
+    }
+}
+fn mail_text_input() -> Result<String> {
+    let value = crate::stdin_body()?;
+    mail_body(&value)?;
+    Ok(value)
+}
+fn draft(input: &[String], path: &str) -> Result<Value> {
+    let mut from = None;
+    let mut to = None;
+    let mut i = 0;
+    while i < input.len() {
+        if i + 1 >= input.len() {
+            return Err(ERROR);
+        }
+        match input[i].as_str() {
+            "--from" if from.is_none() => from = Some(mailbox(&input[i + 1])?),
+            "--to" if to.is_none() => to = Some(mailbox(&input[i + 1])?),
+            _ => return Err(ERROR),
+        }
+        i += 2;
+    }
+    let from = from.ok_or(ERROR)?;
+    let to = to.ok_or(ERROR)?;
+    if from == to {
+        return Err(ERROR);
+    }
+    let body = mail_text_input()?;
+    let inbox = Inbox::open(path, false)?;
+    let id = protocol::new_id()?;
+    let mut record = json!({"schema":1,"id":id,"kind":"mail-draft",
+        "from":from,"to":to,"date":now_date()?,"salt":protocol::random_hex()?,"bytes":body.len()});
+    record["digest"] = json!(reviewed(&record, &body)?);
+    inbox.publish(&id, "mail-draft", &record)?;
+    let state = MailState {
+        draft: record,
+        denied: None,
+        prepared: None,
+        reply: None,
+        binding: None,
+    };
+    let mut result = state.status(&id);
+    result["bytes"] = json!(body.len());
+    result["preview"] = json!(body);
+    Ok(result)
+}
+fn pending(value: &Value) -> bool {
+    matches!(
+        value["state"].as_str(),
+        Some("prepared_not_sent" | "selected_sent_bound")
+    )
+}
+fn follow(path: &str, id: &str, seconds: u64) -> Result<(Output, bool)> {
+    let deadline = Instant::now() + Duration::from_secs(seconds);
+    loop {
+        // The descriptor lock is released before sleeping, allowing a
+        // separate, explicit local import. Never read anything else.
+        let value = {
+            let inbox = Inbox::open(path, false)?;
+            MailState::load(&inbox, id)?.status(id)
+        };
+        let waiting = pending(&value);
+        let now = Instant::now();
+        if !waiting || now >= deadline {
+            return Ok((value.into(), waiting));
+        }
+        thread::sleep(Duration::from_millis(100).min(deadline.duration_since(now)));
+    }
+}
+pub fn execute(input: &[String], machine: bool, terminal: bool) -> Result<(Output, bool)> {
+    // The caller removed optional --json. An export requires human-mode
+    // nonterminal stdout, not the JSON status channel. No client invocation.
     if input == ["mail", "capabilities"]
         || (input.len() == 4
             && input[0] == "mail"
             && input[1] == "--outbox"
             && input[3] == "capabilities")
     {
-        return Ok(capabilities());
+        return Ok((capabilities().into(), false));
     }
-    if input.len() < 5 || input[0] != "mail" || input[1] != "--outbox" {
+    if input.len() < 4 || input[0] != "mail" || input[1] != "--outbox" {
         return Err(ERROR);
     }
+    let path = &input[2];
     let action = input[3].as_str();
+    if action == "init" {
+        if input.len() != 4 {
+            return Err(ERROR);
+        }
+        let _inbox = Inbox::open(path, true)?;
+        return Ok((base("initialized").into(), false));
+    }
+    if action == "draft" {
+        return Ok((draft(&input[4..], path)?.into(), false));
+    }
+    if input.len() < 5 {
+        return Err(ERROR);
+    }
     let id = &input[4];
     check_id(id)?;
     if !matches!(
         action,
-        "show" | "inspect-sent" | "bind-sent" | "inspect-reply" | "import-reply"
+        "show"
+            | "inspect-sent"
+            | "bind-sent"
+            | "inspect-reply"
+            | "import-reply"
+            | "prepare"
+            | "deny"
+            | "compose"
+            | "export"
+            | "follow"
     ) {
         return Err(ERROR);
     }
-    let write = matches!(action, "bind-sent" | "import-reply");
+    let selected_write = matches!(action, "bind-sent" | "import-reply");
+    let confirmable = selected_write || matches!(action, "prepare" | "export");
     let mut confirm = false;
     let mut source = None;
+    let mut request = None;
+    let mut seconds = None;
     let mut i = 5;
     while i < input.len() {
         match input[i].as_str() {
-            "--confirm" if write && !confirm => confirm = true,
-            "--source-digest" if write && source.is_none() && i + 1 < input.len() => {
+            "--confirm" if confirmable && !confirm => confirm = true,
+            "--source-digest" if selected_write && source.is_none() && i + 1 < input.len() => {
                 i += 1;
                 if !is_hex(&input[i], 64) {
                     return Err(ERROR);
                 }
                 source = Some(input[i].as_str());
             }
+            "--request-digest"
+                if action == "prepare" && request.is_none() && i + 1 < input.len() =>
+            {
+                i += 1;
+                if !is_hex(&input[i], 64) {
+                    return Err(ERROR);
+                }
+                request = Some(input[i].as_str());
+            }
+            "--seconds" if action == "follow" && seconds.is_none() && i + 1 < input.len() => {
+                i += 1;
+                let n: u64 = input[i].parse().map_err(|_| ERROR)?;
+                if n > 60 {
+                    return Err(ERROR);
+                }
+                seconds = Some(n);
+            }
             _ => return Err(ERROR),
         }
         i += 1;
     }
-    if write && (!confirm || source.is_none()) {
-        return Err("Explicit --confirm and source digest required. Nothing written.");
+    if confirmable && !confirm
+        || selected_write && source.is_none()
+        || action == "prepare" && request.is_none()
+    {
+        return Err(
+            "Explicit confirmation and applicable review digest required. Nothing written.",
+        );
     }
-    let raw = if action == "show" {
-        None
+    if action == "export" && (machine || terminal) {
+        return Err("Export requires nonterminal stdout and no --json.");
+    }
+    if action == "follow" {
+        return follow(path, id, seconds.unwrap_or(30));
+    }
+    let body = if action == "prepare" {
+        Some(mail_text_input()?)
     } else {
-        Some(raw_input()?)
+        None
     };
-    let inbox = Inbox::open(&input[2], false)?;
+    let raw = if matches!(
+        action,
+        "inspect-sent" | "bind-sent" | "inspect-reply" | "import-reply"
+    ) {
+        Some(raw_input()?)
+    } else {
+        None
+    };
+    let inbox = Inbox::open(path, false)?;
     let mut state = MailState::load(&inbox, id)?;
     if action == "show" {
-        return Ok(state.status(id));
+        return Ok((state.status(id).into(), false));
+    }
+    if action == "deny" {
+        if state.prepared.is_some() {
+            return Err(ERROR);
+        }
+        if state.denied.is_none() {
+            let denied = json!({"schema":1,"id":id,"kind":"mail-denied","request_digest":state.draft["digest"]});
+            inbox.publish(id, "mail-denied", &denied)?;
+            state.denied = Some(denied);
+        }
+        return Ok((state.status(id).into(), false));
+    }
+    if action == "prepare" {
+        let body = body.as_deref().ok_or(ERROR)?;
+        let checksum = field(&state.draft, "digest")?;
+        if state.denied.is_some()
+            || request != Some(checksum)
+            || state.draft["bytes"].as_u64() != Some(body.len() as u64)
+            || reviewed(&state.draft, body)? != checksum
+        {
+            return Err(ERROR);
+        }
+        let prepared = json!({"schema":1,"id":id,"kind":"mail-prepared","request_digest":checksum,
+            "body":body,"message_digest":hash(&render(&state.draft, body)?)});
+        if state
+            .prepared
+            .as_ref()
+            .is_some_and(|existing| existing != &prepared)
+        {
+            return Err(ERROR);
+        }
+        if state.prepared.is_none() {
+            inbox.publish(id, "mail-prepared", &prepared)?;
+            state.prepared = Some(prepared);
+        }
+        return Ok((state.status(id).into(), false));
+    }
+    if matches!(action, "compose" | "export") {
+        let prepared = state.prepared.as_ref().ok_or(ERROR)?;
+        if state.binding.is_some() || state.reply.is_some() {
+            return Err(ERROR);
+        }
+        if action == "export" {
+            return Ok((
+                Output::Wire(render(&state.draft, text(&prepared["body"])?)?),
+                false,
+            ));
+        }
+        let mut result = state.status(id);
+        result["body"] = prepared["body"].clone();
+        return Ok((result.into(), false));
     }
     if matches!(action, "inspect-reply" | "import-reply") {
         let candidate = parse_reply(&state, id, raw.as_deref().ok_or(ERROR)?)?;
@@ -903,7 +1161,7 @@ pub fn execute(input: &[String]) -> Result<Value> {
             v["reply_message_id"] = candidate["message_id"].clone();
             v["request_message_id"] = json!(reply_thread(&state, id)?);
             v["preview"] = candidate["body"].clone();
-            return Ok(v);
+            return Ok((v.into(), false));
         }
         if source != Some(field(&candidate, "source_digest")?) {
             return Err(ERROR);
@@ -912,7 +1170,7 @@ pub fn execute(input: &[String]) -> Result<Value> {
             inbox.publish(id, "mail-reply", &candidate)?;
             state.reply = Some(candidate);
         }
-        return Ok(state.status(id));
+        return Ok((state.status(id).into(), false));
     }
     if state.reply.is_some() && state.binding.is_none() {
         return Err(ERROR);
@@ -932,7 +1190,7 @@ pub fn execute(input: &[String]) -> Result<Value> {
         v["source_digest"] = candidate["source_digest"].clone();
         v["body_digest"] = candidate["body_digest"].clone();
         v["preview"] = state.prepared.as_ref().ok_or(ERROR)?["body"].clone();
-        return Ok(v);
+        return Ok((v.into(), false));
     }
     if source != Some(field(&candidate, "source_digest")?) {
         return Err(ERROR);
@@ -941,7 +1199,7 @@ pub fn execute(input: &[String]) -> Result<Value> {
         inbox.publish(id, "mail-sent-binding", &candidate)?;
         state.binding = Some(candidate)
     }
-    Ok(state.status(id))
+    Ok((state.status(id).into(), false))
 }
 
 #[cfg(test)]
@@ -959,6 +1217,31 @@ mod tests {
         ] {
             assert!(!checked_date(s));
         }
+    }
+    #[test]
+    fn utc_date_epoch_calendar_and_overflow() {
+        let cases = [
+            (0, "Thu, 01 Jan 1970 00:00:00 +0000"),
+            (86399, "Thu, 01 Jan 1970 23:59:59 +0000"),
+            (86400, "Fri, 02 Jan 1970 00:00:00 +0000"),
+            (951782400, "Tue, 29 Feb 2000 00:00:00 +0000"),
+            (1709164800, "Thu, 29 Feb 2024 00:00:00 +0000"),
+            (4107542400, "Mon, 01 Mar 2100 00:00:00 +0000"),
+            (253402300799, "Fri, 31 Dec 9999 23:59:59 +0000"),
+        ];
+        for (seconds, expected) in cases {
+            assert_eq!(utc_date(seconds).unwrap(), expected);
+        }
+        assert!(utc_date(253402300800).is_err());
+        assert!(utc_date(u64::MAX).is_err());
+    }
+    #[test]
+    fn draft_rfc_render_exact_line_endings() {
+        let draft = json!({"id":"00000000-0000-4000-8000-000000000000","from":"sender@example.invalid","to":"recipient@example.invalid","date":"Thu, 01 Jan 1970 00:00:00 +0000"});
+        let wire = render(&draft, "a\nb\r\nc").unwrap();
+        assert!(wire.ends_with(b"\r\n\r\nYQ0KYg0KYw==\r\n"));
+        assert!(wire.windows(2).filter(|w| *w == b"\r\n").count() > 8);
+        assert_eq!(render(&draft, "a\r\nb\nc").unwrap(), wire);
     }
     #[test]
     fn strict_base64() {
