@@ -214,8 +214,10 @@ required. Hosted results are not implied by the workflow source.
   network sandbox or a dependency-code audit. Registry/advisory and
   license review remain release gates.
 - Build the actual optimized Rust, C, C++ and assembly/C executables.
-  Check native ELF identity on all binaries (expected ELF64 ET_DYN,
-  machine value) and full existing C-family ELF policy for C, C++ and
+  Stage the fresh Cargo executable into an exclusive single-link file
+  and compare the bytes (Cargo may hard-link its build output into deps).
+  Check native ELF identity on all binaries (regular single-link ELF64
+  ET_DYN, machine value) and full existing C-family ELF policy for C, C++ and
   assembly/C; Rust does not link against the C-family Jansson policy.
   Record binary SHA-256, not reproducible cross-run equality.
 - Run Rust's two actual unit tests, the three-group assembly decision

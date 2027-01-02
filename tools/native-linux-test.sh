@@ -18,7 +18,8 @@ root=$3
 cd "$root/source"
 src=$PWD
 reference="$src/dot-cli"
-rust="$CARGO_TARGET_DIR/release/dot-cli-rust"
+cargo_rust="$CARGO_TARGET_DIR/release/dot-cli-rust"
+rust="$root/dot-cli-rust"
 c="$src/prototypes/c/dot-cli-c"
 cpp="$src/prototypes/cpp/dot-cli-cpp"
 assembly="$src/prototypes/assembly/dot-cli-asm"
@@ -50,11 +51,11 @@ for name in sys.argv[2:]:
     path = pathlib.Path(name)
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 64 <= info.st_size <= 64*1024**2:
-        raise SystemExit("Expected bounded regular native ELF binary")
+        raise SystemExit(f"Expected bounded regular single-link native ELF binary: {path.name}")
     with path.open("rb") as f:
         header = f.read(64)
     if header[:6] != b"\x7fELF\x02\x01" or struct.unpack_from("<HH", header, 16) != (3, expected):
-        raise SystemExit("Wrong architecture or ELF type")
+        raise SystemExit(f"Wrong architecture or ELF type: {path.name}")
     print(f"Native {sys.argv[1]} ELF64 ET_DYN: {path.name}")
 PY
 }
@@ -64,6 +65,10 @@ PY
 cargo "+$rust_version" test --locked --offline --manifest-path prototypes/rust/Cargo.toml 2>&1 | tee "$root/logs/rust-tests.log"
 grep -Eq '^test result: ok\. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;' "$root/logs/rust-tests.log"
 cargo "+$rust_version" build --release --locked --offline --manifest-path prototypes/rust/Cargo.toml
+# Cargo may hard-link its release product into deps. Keep the strict single-
+# link guard by testing a byte-identical, exclusively staged fresh copy.
+python3 -B tools/stage-native-elf.py "$cargo_rust" "$rust"
+cmp -s "$cargo_rust" "$rust"
 make -C prototypes/c -j2
 make -C prototypes/cpp -j2
 make -C prototypes/assembly -j2 all reject-probe
