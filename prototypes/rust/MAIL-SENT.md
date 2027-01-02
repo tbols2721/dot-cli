@@ -1,5 +1,10 @@
 # Native selected-Sent stage
 
+This records the earlier independently reviewed Sent-only milestone at
+protected main `8c39c2d`. For current capabilities, reply intake and its
+separate acceptance gate, see [MAIL-REPLY.md](MAIL-REPLY.md). Historical
+commands and receipts below describe that earlier stage, not current limits.
+
 ## Contract and boundaries
 
 This is an incremental **source implementation**, not production package or

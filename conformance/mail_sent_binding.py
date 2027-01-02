@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scoped native selected-Sent conformance: Python prepares/imports replies.
+"""Scoped native selected-Sent conformance: Python prepares; legacy fixtures may import replies.
 Not the full mail_protocol.py gate. Synthetic, explicitly selected files only.
 """
 import argparse
@@ -51,11 +51,12 @@ class SentBindingContract(unittest.TestCase):
     def test_capability_and_unsupported_actions(self):
         cap = self.call(m.CAND, "capabilities")
         self.assertIs(cap["selected_sent_binding"], True)
-        for k in ("prepare_rfc5322", "selected_reply_import", "mail_client_invocation",
+        self.assertIs(cap["selected_reply_import"], True)
+        for k in ("prepare_rfc5322", "mail_client_invocation",
                   "email_transport", "mailbox_access", "automatic_send", "direct_dot_api"):
             self.assertIs(cap[k], False)
         before = self.inventory()
-        for action in ("draft", "prepare", "import-reply", "export", "compose", "send"):
+        for action in ("draft", "prepare", "export", "compose", "send"):
             self.call(m.CAND, action, "00000000-0000-4000-8000-000000000000", code=1)
         self.assertEqual(self.inventory(), before)
 
