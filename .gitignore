@@ -19,3 +19,7 @@ __pycache__/
 /prototypes/cpp/dot-cli-cpp
 /prototypes/cpp/dot-cli-cpp-sanitize
 /prototypes/rust/target/
+/prototypes/assembly/dot-cli-asm
+/prototypes/assembly/dot-cli-asm-sanitize
+/prototypes/assembly/decision-test.so
+/prototypes/assembly/reject-probe
