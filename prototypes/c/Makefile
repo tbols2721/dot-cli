@@ -1,0 +1,9 @@
+CC ?= cc
+CPPFLAGS ?= $(shell pkg-config --cflags jansson openssl)
+CFLAGS ?= -O2 -g -Wall -Wextra -Wpedantic -Werror -Wformat=2 -Wconversion -Wshadow -fstack-protector-strong -D_FORTIFY_SOURCE=3 -fPIE
+LDFLAGS ?= -pie -Wl,-z,relro,-z,now
+LDLIBS ?= $(shell pkg-config --libs jansson openssl)
+all: dot-cli-c
+dot-cli-c: dot_local.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(LDFLAGS) $(LDLIBS) -o $@
+.PHONY: all
