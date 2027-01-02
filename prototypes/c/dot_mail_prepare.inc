@@ -2,7 +2,7 @@
  * Native C prepared-request lifecycle and validated local mail readback.
  * Included by dot_local.c to reuse its translation-unit-private storage,
  * encoding and cryptographic primitives, without widening their ABI.
- * Selected-Sent parser is a separate private include. No reply parser or transport.
+ * Selected-Sent and selected-reply parsers are private includes. No transport.
  */
 #define MAIL_TRANSPORT "mail-draft-import"
 #define MAIL_ERROR "Unsupported or inconsistent local mail state. Nothing written."
@@ -274,7 +274,7 @@ static json_t *mail_base(const char *status){
 static json_t *mail_capabilities(void){
     json_t *v=mail_base("capabilities");if(!v)return NULL;
     if(!set_new(v,"prepare_rfc5322",json_true())||
-       !set_new(v,"selected_reply_import",json_false())||!set_new(v,"selected_sent_binding",json_true())||
+       !set_new(v,"selected_reply_import",json_true())||!set_new(v,"selected_sent_binding",json_true())||
        !set_new(v,"mail_client_invocation",json_false())||!set_new(v,"email_transport",json_false())||
        !set_new(v,"mailbox_access",json_false())||!set_new(v,"automatic_send",json_false())||
        !set_new(v,"direct_dot_api",json_false())){json_decref(v);return NULL;}
@@ -297,6 +297,7 @@ bad: json_decref(v);return NULL;
 }
 static void mail_out_free(struct mail_out *o){json_decref(o->json);free(o->wire);memset(o,0,sizeof *o);}
 #include "dot_mail_sent.inc"
+#include "dot_mail_reply.inc"
 
 static bool mail_parse(int argc,char **argv,int i,struct mail_args *a,bool machine){
     if(i+1==argc&&!strcmp(argv[i],"capabilities")){a->action="capabilities";return true;}
@@ -315,7 +316,8 @@ static bool mail_parse(int argc,char **argv,int i,struct mail_args *a,bool machi
         return mail_mailbox(a->from,from)&&mail_mailbox(a->to,to)&&strcmp(from,to)?true:mail_fail();
     }
     bool prepare=!strcmp(a->action,"prepare"),export=!strcmp(a->action,"export"),follow=!strcmp(a->action,"follow");
-    bool bind=!strcmp(a->action,"bind-sent"),inspect=!strcmp(a->action,"inspect-sent");
+    bool bind=!strcmp(a->action,"bind-sent")||!strcmp(a->action,"import-reply");
+    bool inspect=!strcmp(a->action,"inspect-sent")||!strcmp(a->action,"inspect-reply");
     if(!prepare&&!export&&!follow&&!bind&&!inspect&&strcmp(a->action,"compose")&&strcmp(a->action,"show")&&strcmp(a->action,"deny"))return mail_fail();
     if(i>=argc||!uuid_ok(argv[i]))return mail_fail();
     a->id=argv[i++];bool timing=false;
@@ -401,6 +403,21 @@ static bool mail_run_once(const struct mail_args *a,json_t *body,const struct ma
             out->json=mail_status(a->id,&s);
             ok=out->json&&(!fresh||publish(fd,a->id,"mail-sent-binding",candidate));
         }
+    }else if(!strcmp(a->action,"inspect-reply")||!strcmp(a->action,"import-reply")){
+        candidate=mail_reply_record(a->id,&s,raw);
+        if(!candidate)goto done;
+        if(s.reply&&!json_equal(s.reply,candidate)){mail_fail();goto done;}
+        if(!strcmp(a->action,"inspect-reply")){
+            out->json=mail_reply_preview(a->id,&s,candidate);
+            ok=out->json!=NULL;
+        }else{
+            const char *checksum=mail_field(candidate,"source_digest");
+            if(!checksum||CRYPTO_memcmp(checksum,a->source_digest,64)){mail_fail();goto done;}
+            bool fresh=s.reply==NULL;
+            if(fresh)s.reply=json_incref(candidate);
+            out->json=mail_status(a->id,&s);
+            ok=out->json&&(!fresh||publish(fd,a->id,"mail-reply",candidate));
+        }
     }else if(!strcmp(a->action,"show")||!strcmp(a->action,"follow")){
         out->json=mail_status(a->id,&s);ok=out->json!=NULL;
     }else mail_fail();
@@ -418,11 +435,12 @@ static int mail_entry(int argc,char **argv,int i,bool machine){
     struct sigaction sa={0};sa.sa_handler=SIG_IGN;
     if(sigemptyset(&sa.sa_mask)<0||sigaction(SIGPIPE,&sa,NULL)<0){osfail();goto done;}
     if(i+1==argc&&!strcmp(argv[i],"--help")){
-        const char *help="Native local prepared-mail and selected-Sent files only; no send or mailbox access.\n"
+        const char *help="Native local prepared-mail and selected-file import only; no send or mailbox access.\n"
             "Usage: dot-cli-c [--json] mail capabilities | mail --outbox ABS ACTION\n"
             "Actions: init | draft --from ADDRESS --to ADDRESS | prepare ID --request-digest HEX --confirm | deny ID | compose ID | export ID --confirm | show ID | follow ID [--seconds 0..60]\n"
             "Selected Sent: inspect-sent ID | bind-sent ID --source-digest HEX --confirm; raw selected file on stdin.\n"
-            "Export: nonterminal stdout without --json. Selected reply inspection and import are not implemented in C.\n";
+            "Selected reply: inspect-reply ID | import-reply ID --source-digest HEX --confirm; raw selected file on stdin.\n"
+            "Export: nonterminal stdout without --json.\n";
         if(fputs(help,stdout)==EOF||fflush(stdout)!=0){osfail();goto done;}
         return 0;
     }
@@ -430,7 +448,8 @@ static int mail_entry(int argc,char **argv,int i,bool machine){
     if(!strcmp(a.action,"draft")||!strcmp(a.action,"prepare")){
         body=read_stdin();if(!body||!mail_text(body)){mail_fail();goto done;}
     }
-    if(!strcmp(a.action,"inspect-sent")||!strcmp(a.action,"bind-sent")){
+    if(!strcmp(a.action,"inspect-sent")||!strcmp(a.action,"bind-sent")||
+       !strcmp(a.action,"inspect-reply")||!strcmp(a.action,"import-reply")){
         if(!mail_raw_read(&raw))goto done;
     }
     if(!strcmp(a.action,"follow")){

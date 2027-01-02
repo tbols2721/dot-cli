@@ -68,16 +68,19 @@ this new source requires actual protected PR/main runs; no prior local
 result substitutes. No release, signing, secrets or live mail workflow
 is introduced.
 
-### C preparation and selected-Sent scope (separate from full local mail)
+### C bounded local-file mail
 
 C supports preparation, compose/export, denial, selected-Sent inspection
-and confirmed binding, and validated status/follow of explicit local
-records. Selected RFC reply inspection/import remains unsupported. Each
-existing native context runs the eleven-group [C preparation test](conformance/mail_c_prepare.py)
-and twelve-group [C selected-Sent test](conformance/mail_c_sent.py) three
-times each: Python/C, Rust/C and Python/instrumented C. Full local mail
-remains Rust/Python only. See [preparation](prototypes/c/MAIL-PREPARE.md)
-and [Sent scope](prototypes/c/MAIL-SENT.md).
+and confirmed binding, selected-reply inspection and confirmed import,
+and validated status/follow of explicit local records. Each existing native
+context runs the eleven-group [C preparation test](conformance/mail_c_prepare.py),
+twelve-group [C selected-Sent test](conformance/mail_c_sent.py), and
+twelve-group [C selected-reply test](conformance/mail_c_reply.py) three
+times each: Python/C, Rust/C and Python/instrumented C. The unchanged
+eight-group [full local-mail contract](conformance/mail_protocol.py) also
+runs with each C peer and instrumented C. See
+[preparation](prototypes/c/MAIL-PREPARE.md), [Sent scope](prototypes/c/MAIL-SENT.md)
+and [reply scope](prototypes/c/MAIL-REPLY.md).
 All earlier normal and ASan/UBSan, ELF, pair/assembly and offline gates,
 permissions, context names and dependency setup remain unchanged.
 

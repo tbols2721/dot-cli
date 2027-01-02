@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Complete the bounded native C local-file mail lifecycle with explicit
+  selected-reply inspection and confirmed import. Require exact prepared or
+  bound thread, reverse addresses, strict plain/alternative MIME, raw digest,
+  immutable replay and no additional recipients. Run full local contract
+  and focused Python/C, Rust/C and sanitizer test gates on both native ISAs.
+  No live transport, mailbox, provider authentication or package release.
+
 - Add native C selected-Sent inspection and immutable confirmed binding.
   Enforce bounded plain RFC text, exact prepared body, actual Message-ID,
   raw source digest and replay/conflict rules. Selected reply parsing remains

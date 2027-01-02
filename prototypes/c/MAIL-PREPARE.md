@@ -1,7 +1,8 @@
 # Native C prepared-request stage
 
 Historical preparation-only milestone at protected main `3e1da4d`; for
-current capability and selected-Sent commands see [MAIL-SENT.md](MAIL-SENT.md).
+current capabilities see [MAIL-SENT.md](MAIL-SENT.md) and
+[MAIL-REPLY.md](MAIL-REPLY.md).
 The command limits below describe the earlier review and test scope.
 
 This independent C17 implementation supports only the prepared-request

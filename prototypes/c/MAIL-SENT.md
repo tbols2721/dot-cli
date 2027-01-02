@@ -1,12 +1,14 @@
 # Native C selected-Sent stage
 
-This adds one independent native C17 selected-Sent intake stage to exact
+Historical selected-Sent stage at protected main `d83d030`; see
+[MAIL-REPLY.md](MAIL-REPLY.md) for current reply capabilities.
+This added one independent native C17 selected-Sent intake stage to exact
 [local preparation](MAIL-PREPARE.md). The normative version-one
 [Python local protocol](../../docs/MAIL-ADAPTER.md) and
 [Rust strict subset](../rust/MAIL-SENT.md) remain unchanged. C can prepare
 a local request, inspect one explicitly selected plain RFC message and
 bind its confirmed raw digest and actual Message-ID to that request.
-It cannot inspect/import a raw selected reply. No network, mailbox
+At that stage it could not inspect/import a raw selected reply. No network, mailbox
 access, automatic send/wake, provider authentication, credentials or
 external process invocation. No production package or full local-mail
 claim.

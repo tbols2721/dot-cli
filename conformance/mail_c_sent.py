@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scoped native C selected-Sent contract. Reply intake remains reference-only."""
+"""Scoped native C selected-Sent contract. Retain independent Sent gates after reply intake."""
 import argparse
 import fcntl
 import os
@@ -38,7 +38,8 @@ class CSentContract(unittest.TestCase):
         c=self.call(m.CAND,"capabilities")
         self.assertIs(c["selected_sent_binding"],True)
         self.assertIs(c["prepare_rfc5322"],True)
-        for k in ("selected_reply_import","mail_client_invocation","email_transport","mailbox_access","automatic_send","direct_dot_api"):
+        self.assertIs(c["selected_reply_import"],True)
+        for k in ("mail_client_invocation","email_transport","mailbox_access","automatic_send","direct_dot_api"):
             self.assertIs(c[k],False)
         p=self.prepared();rid=p["id"];raw=m.selected(p,sent=True);before=self.inventory()
         for action in ("inspect-reply","import-reply","send","mailbox","login"):

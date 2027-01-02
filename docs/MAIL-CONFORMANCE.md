@@ -44,10 +44,13 @@ with either Python or Rust as the full reference. Eleven groups verify
 actual C draft/prepare/export/deny/compose/show/follow and strict readback.
 A separate twelve-group [mail_c_sent.py](../conformance/mail_c_sent.py)
 suite tests native selected-Sent inspection and confirmed binding against
-both Python and Rust. These are not the full cross-client mail suite;
-selected RFC reply parsing remains a separate C gate. See
-[C preparation](../prototypes/c/MAIL-PREPARE.md) and
-[C Sent scope](../prototypes/c/MAIL-SENT.md). Another full candidate
+both Python and Rust. A twelve-group [mail_c_reply.py](../conformance/mail_c_reply.py)
+suite then verifies selected replies, and the unchanged full eight-group
+local mail suite tests actual C interoperability. Also exercise each C
+scope with Python and ASan/UBSan C. See
+[C preparation](../prototypes/c/MAIL-PREPARE.md),
+[C Sent scope](../prototypes/c/MAIL-SENT.md) and
+[C reply scope](../prototypes/c/MAIL-REPLY.md). Another full candidate
 must implement its own local state machine, storage, canonical records,
 consent and correlation. A narrowly shared, vetted, bounded RFC/MIME parser
 may be separately reviewed; it must not access the outbox or send mail or
