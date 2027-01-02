@@ -127,15 +127,16 @@ richer RFC syntax and export after any imported reply. See
 limits and test gates, plus earlier [Sent](prototypes/rust/MAIL-SENT.md)
 and [reply](prototypes/rust/MAIL-REPLY.md) stages.
 
-The C client supports [bounded native preparation](prototypes/c/MAIL-PREPARE.md)
-and [selected-Sent inspection and confirmed binding](prototypes/c/MAIL-SENT.md)
-with exact local receipts and RFC draft export. Selected RFC reply
-inspection and import remain unsupported in C; use Python/Rust for those
-explicit actions. No full C mail parity or live provider claim.
+The C client also implements the bounded local mail-file lifecycle:
+[preparation](prototypes/c/MAIL-PREPARE.md),
+[selected-Sent inspection and binding](prototypes/c/MAIL-SENT.md) and
+[selected-reply inspection and confirmed import](prototypes/c/MAIL-REPLY.md).
+It shares exact canonical records with Python/Rust and refuses unsupported
+RFC syntax; no universal mail compatibility or live provider claim.
 
 
-For a Dot whose official email channel is already connected, the Python
-and Rust CLI can prepare a single reviewed RFC message and import one deliberately
+For a Dot whose official email channel is already connected, the Python, Rust
+and C CLI can prepare a single reviewed RFC message and import one deliberately
 selected reply locally. The owner separately sends through an existing
 authenticated mail client. The CLI never sends, launches a mail client,
 reads a mailbox or authenticates email provenance. No live provider

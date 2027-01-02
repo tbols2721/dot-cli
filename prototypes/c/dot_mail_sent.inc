@@ -1,5 +1,5 @@
 /* Native C selected-Sent RFC subset. In the same private C translation
- * unit as preparation and storage. No selected-reply parsing or transport.
+ * unit as preparation and storage. Shared bounded wire/text primitives; no transport.
  * Only explicit bounded stdin bytes are read; the original buffer stays
  * immutable for its source digest. No raw mail or diagnostics persisted. */
 enum { MAIL_RAW_LIMIT=256*1024, MAIL_HEADER_LIMIT=16*1024,
@@ -140,7 +140,7 @@ static bool mail_header_address(const struct mail_headers *h,const char *key,
     if(!value)return true;
     return mail_address(value,canonical_address)&&!strcmp(canonical_address,expect)?true:mail_fail();
 }
-static bool mail_charset(const struct mail_headers *h,bool *ascii,const char **cte){
+static bool mail_charset(const struct mail_headers *h,const char *kind,bool *ascii,const char **cte){
     const char *version=NULL,*content=NULL;
     if(mail_header_has(h,"content-disposition")||mail_header_has(h,"content-id")||
        mail_header_has(h,"content-location")||
@@ -149,13 +149,13 @@ static bool mail_charset(const struct mail_headers *h,bool *ascii,const char **c
        !mail_header_get(h,"content-transfer-encoding",false,cte))return mail_fail();
     *ascii=true;
     if(!*cte)*cte="7bit";
-    if(!content)return true;
+    if(!content)return !strcmp(kind,"text/plain")?true:mail_fail();
     struct mail_span type=mail_span_string(content);
     const unsigned char *semi=memchr(type.p,';',type.n);
-    if(!semi)return mail_span_ci(mail_trim(type),"text/plain")?true:mail_fail();
+    if(!semi)return mail_span_ci(mail_trim(type),kind)?true:mail_fail();
     size_t type_len=(size_t)(semi-type.p);
     struct mail_span type_part={type.p,type_len},param={semi+1,type.n-type_len-1};
-    if(!mail_span_ci(mail_trim(type_part),"text/plain")||memchr(param.p,';',param.n))return mail_fail();
+    if(!mail_span_ci(mail_trim(type_part),kind)||memchr(param.p,';',param.n))return mail_fail();
     const unsigned char *eq=memchr(param.p,'=',param.n);
     if(!eq)return mail_fail();
     size_t key_len=(size_t)(eq-param.p);
@@ -215,9 +215,9 @@ static bool mail_decode_qp(struct mail_span input,unsigned char **out,size_t *le
     }
     *out=decoded;*len=n;return true;
 }
-static json_t *mail_decode_sent_body(const struct mail_headers *h){
+static json_t *mail_decode_plain_body(const struct mail_headers *h){
     bool ascii=false;const char *cte=NULL;
-    if(!mail_charset(h,&ascii,&cte))return NULL;
+    if(!mail_charset(h,"text/plain",&ascii,&cte))return NULL;
     struct mail_span encoding=mail_span_string(cte),input=h->body;
     unsigned char *owned=NULL;const unsigned char *data=input.p;size_t n=input.n;
     json_t *v=NULL;
@@ -277,7 +277,7 @@ static json_t *mail_sent_record(const char *id,struct mail_state *s,const struct
        !mail_header_address(h,"sender",s->from,false)||!mail_header_address(h,"reply-to",s->from,false)||
        !mail_header_get(h,"subject",true,&subject)||strcmp(subject,expect)||
        !mail_header_get(h,"message-id",true,&mid)||!mail_bound_id(mid,s->generated)){mail_fail();goto done;}
-    selected=mail_decode_sent_body(h);
+    selected=mail_decode_plain_body(h);
     json_t *prepared=json_object_get(s->prepared,"body");
     if(!selected||!mail_same_sent_text(prepared,selected)||
        !mail_hash(raw->data,raw->len,NULL,source)||!hash_body(prepared,NULL,body_digest)){mail_fail();goto done;}

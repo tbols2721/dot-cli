@@ -10,8 +10,11 @@ Rust additionally implements the bounded local mail-file lifecycle; [full
 local-contract tests and stricter refusals](../prototypes/rust/MAIL-PREPARE.md)
 are distinct from live delivery. C additionally has a bounded
 [native prepared-request/readback stage](../prototypes/c/MAIL-PREPARE.md),
-and [native selected-Sent binding](../prototypes/c/MAIL-SENT.md),
-with selected RFC reply intake still explicitly unsupported. No installable native package or transport parity follows. No one may substitute a
+[native selected-Sent binding](../prototypes/c/MAIL-SENT.md) and
+[native selected-reply import](../prototypes/c/MAIL-REPLY.md).
+The bounded local-file lifecycle is complete in Python, Rust and C.
+C++ mail, assembly/C mail and the Blood/C file ABI remain separate gates.
+No installable native package or live transport parity follows. No one may substitute a
 demo, skipped test or language wrapper for claimed complete functionality.
 
 ## Scope and decision records

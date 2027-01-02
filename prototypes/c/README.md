@@ -3,13 +3,16 @@
 The separate [native C prepared-request stage](MAIL-PREPARE.md) supports
 local mail draft/prepare/compose/export/deny/show/follow and validated
 readback. The [native selected-Sent stage](MAIL-SENT.md) adds inspect/bind
-of a deliberately selected plain message. It does not implement selected
-RFC reply inspection/import or remote access. The existing local-manual
-contract remains unchanged.
+of a deliberately selected plain message. The
+[native selected-reply stage](MAIL-REPLY.md) adds inspect/import of one
+selected reply with exact thread correlation, explicit consent and bounded
+plain-text/alternative MIME. This completes the scoped local-file mail
+lifecycle, not remote access or universal mail parsing. The existing
+local-manual contract remains unchanged.
 
 Independent C17 implementation of the reviewed Python manual protocol, not a
-direct or automatic Dot transport. This binary implements only `capabilities`
-and the `local` commands in [the protocol](../../docs/LOCAL-HANDOFF.md).
+direct or automatic Dot transport. This binary implements `capabilities` and
+the `local` commands in [the protocol](../../docs/LOCAL-HANDOFF.md).
 It explicitly reports `mock: false`. All three delivery/authentication flags
 remain false. No network, credentials, remote API, process execution, watcher,
 or automatic message forwarding. Use only a dedicated synthetic inbox.

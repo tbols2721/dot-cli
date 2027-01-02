@@ -1,6 +1,6 @@
 # C and C++ local handoff promotion gate
 
-The C and C++ clients implement the existing local-manual v1 subset only.
+The original C and C++ local-manual v1 scope remains unchanged.
 They do not send mail, connect to Dot, wake an assistant, authenticate a
 reply, run a background daemon or implement Python's mock adapter. SHA-256
 correlates two local messages; it does not authenticate sender identity.
@@ -76,18 +76,19 @@ cover tested code and fixtures, not an exhaustive race or security proof.
 Integrated CI and release acceptance remain required. No main merge,
 published binary or remote service claim follows from this local evidence.
 
-## Native C preparation and future selected-mail helper boundary
+## Native C bounded mail and future optional helper boundary
 
 The [actual prepared-request stage](MAIL-PREPARE.md) implements native
 draft preparation and exact export using existing audited primitives. The
 [native selected-Sent stage](MAIL-SENT.md) independently parses the narrow
-plain-text subset and imports immutable bindings. It validates canonical
-reply records when read but never parses raw selected RFC replies. The
-following proposed helper boundary remains separate and unimplemented
-for selected reply intake; no full C mail claim.
+plain-text subset and imports immutable bindings. The
+[native selected-reply stage](MAIL-REPLY.md) implements exact thread
+correlation, selected MIME parsing, consent and immutable local import.
+The complete bounded local-file CLI is still not universal RFC handling,
+live mail or a production package. The following proposed optional helper
+boundary remains separate and unimplemented for other clients.
 
-Do not reimplement RFC 5322/MIME and sensitive mail-state rules separately
-in four languages. The planned selected-mail contract (separate design, not part of this
+Avoid redundant unreviewed RFC 5322/MIME and sensitive mail-state rules. The planned selected-mail contract (separate design, not part of this
 candidate) is distinct from native local handoff. A future optional adapter on the same
 authorized local machine may explicitly select a reviewed installed helper
 implementation. Label its actual backend (e.g. C client + shared Python

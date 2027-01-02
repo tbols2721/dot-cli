@@ -43,16 +43,18 @@ class CPreparationContract(unittest.TestCase):
         help_result=subprocess.run([str(m.CAND),"mail","--help"],capture_output=True,cwd=self.root,
                                    env=self.environment(),timeout=10)
         self.assertEqual(help_result.returncode,0);self.assertEqual(help_result.stderr,b"")
-        self.assertIn(b"Selected reply inspection and import are not implemented",help_result.stdout)
+        self.assertIn(b"Selected reply: inspect-reply ID | import-reply ID",help_result.stdout)
         caps=self.call(m.CAND,"capabilities")
         self.assertIs(caps["prepare_rfc5322"],True)
         self.assertIs(caps["selected_sent_binding"],True)
-        for key in ("selected_reply_import","mail_client_invocation",
+        self.assertIs(caps["selected_reply_import"],True)
+        for key in ("mail_client_invocation",
                     "mailbox_access","email_transport","automatic_send","direct_dot_api"):
             self.assertIs(caps[key],False)
         p=self.prepare(self.draft(m.CAND),m.CAND);rid=p["id"];before=self.inventory()
-        for action in ("inspect-reply","import-reply","send","login"):
+        for action in ("send","login"):
             self.call(m.CAND,action,rid,body=m.selected(p),code=1)
+        self.call(m.CAND,"import-reply",rid,body=m.selected(p),code=1)
         for args in (("bind-sent",rid,"--source-digest",m.digest(m.selected(p,sent=True))),
                      ("prepare",rid,"--request-digest",p["request_digest"],"--confirm","--confirm"),
                      ("prepare",rid,"--request-digest",p["request_digest"],"--request-digest",p["request_digest"],"--confirm"),
@@ -78,8 +80,8 @@ class CPreparationContract(unittest.TestCase):
         finally:
             os.close(slave);os.close(master)
         self.assertEqual(self.inventory(),before)
-        # Only the full reference can bind/import selected bytes; C verifies
-        # exact reference-generated records and refuses re-export.
+        # Independently validate exact reference-generated selected records
+        # and refuse re-export.
         bound=self.bind(p,m.selected(p,sent=True),m.REF,m.REF)
         before=self.inventory()
         self.assertEqual(self.call(m.CAND,"show",rid),bound)
