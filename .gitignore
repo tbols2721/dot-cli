@@ -13,3 +13,9 @@ coverage/
 __pycache__/
 *.py[cod]
 *.sqlite3-*
+
+/prototypes/c/dot-cli-c
+/prototypes/c/dot-cli-c-sanitize
+/prototypes/cpp/dot-cli-cpp
+/prototypes/cpp/dot-cli-cpp-sanitize
+/prototypes/rust/target/

@@ -1,0 +1,189 @@
+# Comparable native local-manual protocol experiments
+
+## Decision and scope
+
+The Python reference in protected main 13aecde remains the working local
+manual handoff proof of concept. The objective of native research is to
+compare implementing the **same bounded file protocol** in several
+languages, not to give any program a broader assistant identity, provider
+credentials, command execution or remote authority. See the exact
+[protocol and trust boundary](LOCAL-HANDOFF.md). Native clients accurately
+report `mock: false`, `local_manual: true`, and no automatic wake, remote
+delivery, authenticated reply, direct API, email adapter or Codex adapter.
+
+| Language | Source and present status | Main tradeoff |
+|---|---|---|
+| Python | Existing reference and actual owner-directed manual handoff | Simple, independent oracle; interpreter startup and larger process footprint |
+| [Rust](../prototypes/rust/README.md) | Independent full protocol prototype, native Linux x86-64 and AArch64 | Resource ownership, safe source, smaller process startup; dependency, lock and toolchain audit still required |
+| [C17](../prototypes/c/README.md) | Independent full protocol prototype, native Linux x86-64 and AArch64 | Direct system interfaces, Jansson/OpenSSL libraries; explicit memory and resource cleanup obligations |
+| [C++20](../prototypes/cpp/README.md) | Independent full protocol prototype, native Linux x86-64 and AArch64 | RAII resource ownership with same C dependencies; remaining memory-safety and exception-boundary risks |
+| Blood | Pre-alpha research; do not claim full inbox/transport implementation or native conformance | Compiler provenance, descriptor APIs, canonical parser and crypto dependency gates remain separate |
+
+Rust is the leading native candidate for continued investigation, based on
+its small startup footprint here and compile-time ownership model. That
+is a recommendation, not a security certification or replacement decision.
+The languages share the protocol, not code. The C and C++ examples use
+the same system libraries instead of embedding third-party source.
+No implementation is a sandbox against the current OS user or root and no
+checksum is sender authentication. A feature cannot be considered complete
+because it compiles quickly.
+
+## Exact source provenance
+
+On base 13aecde6ef4a7365279c98acdab7a6d56e4d863c, the three component source
+trees were copied by cherry-picking independently reviewed commits. Every
+tracked file in the corresponding prototype subdirectory is byte-identical
+to its approved source. The shared test/measurement files are also exact.
+The only cross-component conflict is the additive union of generated-binary
+ignore patterns.
+
+| Component | Independently reviewed prior commit |
+|---|---|
+| Common conformance harness and corrected native measurement helper | c4bae49f4d7db9cd612315982d8495c6617392d3 |
+| Rust source + actual dual-native evidence docs | b72209f93ade3e1ebf098161f26bc09899d87129 |
+| C source + evidence docs | fe18c8ccee354e769c0eeadd5c2166b7b91e36f3 |
+| C++ source + evidence docs | f554aed3711e9571a41108c281fcc553c52367b7 |
+
+New native code has no shared state with the Python mock database. If a
+user chooses the native prototype explicitly, the same private local-manual
+inbox format is interoperable with the reference: an already-reviewed
+request may be read across the implementations, with no schema migration.
+
+## Reproduce
+
+Use a disposable source checkout and a trusted already-installed compiler
+and authenticated dependencies appropriate to the platform. Never run this
+experiment with a real personal inbox, secret-bearing environment or live
+assistant/API. Read each component README for exact tested dependencies.
+Cargo lockfile checksums pin its registry dependencies. C and C++ use
+authenticated distribution Jansson/OpenSSL development headers and matching
+runtime libraries; no vendoring or host package installation is required
+for the experiment when the headers are already available in isolated
+scratch. Do not grant a prototype wider filesystem permissions to bypass
+a failed trust guard.
+
+```sh
+python3 -B -m unittest discover -s tests -v
+cargo test --locked --offline --manifest-path prototypes/rust/Cargo.toml
+cargo build --release --locked --offline --manifest-path prototypes/rust/Cargo.toml
+make -C prototypes/c
+make -C prototypes/cpp
+# With a private build scratch directory chosen by you:
+MEASURE_DIR=$(mktemp -d)
+cc -O2 -std=c17 -Wall -Wextra -Werror conformance/measure.c -o "$MEASURE_DIR/measure"
+# Example with default Cargo target path. Override with the actual path
+# if CARGO_TARGET_DIR is set.
+python3 -B conformance/local_protocol.py --reference ./dot-cli \
+  --candidate prototypes/rust/target/release/dot-cli-rust \
+  --benchmark 20 --measure "$MEASURE_DIR/measure"
+python3 -B conformance/local_protocol.py --reference ./dot-cli \
+  --candidate prototypes/c/dot-cli-c --benchmark 20 --measure "$MEASURE_DIR/measure"
+python3 -B conformance/local_protocol.py --reference ./dot-cli \
+  --candidate prototypes/cpp/dot-cli-cpp --benchmark 20 --measure "$MEASURE_DIR/measure"
+```
+
+Fetch the Rust lockfile-pinned crates explicitly first if they are absent;
+the subsequent build and tests should remain offline. The harness creates
+its own synthetic 0700 temporary inbox, clears the child environment to
+a minimal PATH/HOME/locale, never accesses a real mailbox, requires bounded
+process exit and verifies exact serialized files. Each pair tests both
+directions of ownership: one implementation drafts, the other submits or
+replies, then roles reverse. The tiny native measurement helper exists to
+avoid inheriting the Python harness's larger resident-memory high-water
+mark before exec. Its own startup is excluded from the measured child
+wall interval. Native peak RSS is the Linux wait4 reported high-water
+number, including loader/libraries; do not treat it as exact heap use.
+
+## Actual integrated x86-64 source check
+
+All component source postimages were preserved. On the same local x86-64
+machine after integrating, actual results:
+
+- Python reference offline suite 29/29, unchanged workflow and production code.
+- Rust native source tests 2/2, release-mode binary built offline/locked.
+- Python ↔ Rust, Python ↔ C, Python ↔ C++: **7/7 each**.
+- C ↔ C++, C ↔ Rust, C++ ↔ Rust: **7/7 each**, including both directions
+  and true concurrent identical reply. This is 42 passed shared test groups
+  over six pairs, in addition to the original/reference and Rust source tests.
+- Earlier separately approved C/C++ snapshots also passed ASan/UBSan
+  versions of the seven-group conformance and direct pair, on both native
+  Linux architectures. Sanitizer results are prior component evidence, not
+  a newly repeated sanitizer run on the integrated source.
+
+Each of the following pairs ran 20 fresh processes for each action. The
+Python baseline was measured separately alongside **each** candidate;
+the range across the three Python runs helps show ordinary timing variance.
+All values are synthetic command startup/readback in milliseconds, not
+remote service latency. Caps means machine-readable capabilities; Show
+reads a small valid fixture with a correlated result.
+
+| x86-64 client | Caps median wall / p95 ms | Show median wall / p95 ms | Caps / Show median CPU ms | Caps / Show median peak RSS KiB |
+|---|---:|---:|---:|---:|
+| Python alongside Rust | 20.043 / 21.712 | 21.118 / 22.404 | 19.998 / 21.070 | 22560 / 22824 |
+| Rust | 0.326 / 0.563 | 0.344 / 0.699 | 0.306 / 0.322 | 1998 / 2176 |
+| Python alongside C | 20.750 / 22.279 | 20.538 / 22.569 | 20.707 / 20.493 | 22410 / 22828 |
+| C | 0.633 / 1.190 | 1.211 / 1.636 | 0.611 / 1.190 | 5576 / 7224 |
+| Python alongside C++ | 19.506 / 20.824 | 19.966 / 21.714 | 19.460 / 19.914 | 22564 / 22792 |
+| C++ | 0.873 / 1.230 | 1.514 / 2.016 | 0.855 / 1.490 | 7844 / 9404 |
+
+The native Rust executable was compiled with Rust 1.97.1, and C/C++ with
+GCC/G++ 14.2, Jansson runtime 2.14-2+b3 and OpenSSL 3.5.10 from Debian 13.
+No cache flush, processor isolation or repeated steady-state server test.
+Do not generalize these startup results to actual assistant interactions.
+
+## Prior independently verified actual AArch64 native component runs
+
+Same shared fixture/launcher on a separate ARM64 Linux computer. Components
+tested on their independently reviewed exact source; those component files
+were byte-identically integrated. This is not an ARM run of a final combined
+tree. Rust used Rust 1.100.0; C/C++ used GCC/G++ 13.3.0 and existing Ubuntu Jansson 2.14
+and OpenSSL 3.0.13, with exact authenticated matching development header
+extraction (not a package install). All three normal Python ↔ native tests
+7/7; Rust source 2/2; C/C++ sanitizer variants 7/7 each and their direct pair
+7/7. No Rust↔C/C++ direct pair on ARM was run.
+
+| AArch64 client | Caps median wall / p95 ms | Show median wall / p95 ms | Caps / Show median CPU ms | Caps / Show median peak RSS KiB |
+|---|---:|---:|---:|---:|
+| Python alongside Rust | 35.970 / 37.169 | 36.305 / 38.138 | 35.799 / 36.137 | 18844 / 18844 |
+| Rust | 0.698 / 0.920 | 0.595 / 1.105 | 0.665 / 0.526 | 1750 / 1764 |
+| Python alongside C | 24.536 / 37.706 | 36.635 / 39.700 | 24.392 / 36.502 | 18844 / 18844 |
+| C | 0.868 / 1.213 | 1.314 / 2.302 | 0.815 / 1.251 | 2616 / 4888 |
+| Python alongside C++ | 30.099 / 37.514 | 33.264 / 39.215 | 29.980 / 33.040 | 18844 / 18848 |
+| C++ | 1.041 / 1.763 | 2.310 / 3.085 | 0.994 / 2.269 | 4716 / 7228 |
+
+These separate measurements do not establish the relative hardware
+performance or cross-platform binary reproducibility. They do confirm
+the same protocol worked on both actual native instruction sets. Blood
+is not included in this performance table unless independently proved
+against the same complete protocol with matching fixture and measurement.
+
+## Proposed separate native CI and release gate (not implemented here)
+
+Keep the required Python `offline` check and exact source secret scan
+unchanged. A future independently reviewed native workflow should:
+- Use separate trusted native x86-64 and ARM64 hosted Linux runners, pinned
+  checkout and toolchain setup, read-only token, no identity/signing/provider
+  secrets. Verify actual target architecture/compiler versions.
+- Acquire checksum-locked Rust dependencies in a separate setup step and
+  test/build offline with locked resolution; check RustSec/OSV advisories
+  and licensing. No new third-party code or package build execution on the
+  owner computer. For C/C++ install authenticated distribution development
+  packages only in disposable build runners; record actual package versions
+  and verify warning-as-error/hardened link options and separate sanitizers.
+- Execute exact shared Python↔native and all native↔native conformance
+  on each runner, and the Rust source tests. Fail on an absent native
+  binary, unverified architecture, error or skipped required test.
+- Keep Blood's distinct dependency/toolchain gate honest; an in-memory
+  state model or compiler probe must not be counted as a completed native
+  inbox implementation.
+- No artifact publication before precise versioning, reproducible packaging,
+  dependency/license review, checksums, user installation instructions, and
+  separately authorized release steps. No automatic email, credential
+  access, live provider calls or user data in any CI gate.
+
+Primary sources: Linux [openat](https://man7.org/linux/man-pages/man2/openat.2.html)
+and [flock](https://man7.org/linux/man-pages/man2/flock.2.html), Rust
+[ownership](https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html),
+[rustix fs](https://docs.rs/rustix/1.1.7/rustix/fs/), [Jansson](https://github.com/akheron/jansson/tree/v2.14),
+[OpenSSL EVP](https://docs.openssl.org/3.5/man3/EVP_DigestInit/), and the
+[official Codex platform boundary](https://developers.openai.com/blog/codex-as-a-platform).
