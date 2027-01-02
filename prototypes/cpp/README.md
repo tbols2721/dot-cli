@@ -67,7 +67,7 @@ integrity, not authentication. Follow is limited to 0–60 seconds plus at
 most final two-second lock acquisition. No deployment, physical device or
 automatic transport verified.
 
-## Local synthetic evidence
+## Earlier baseline synthetic evidence
 
 Normal G++ warnings-as-errors build + linker hardening, ASan/UBSan
 synthetic build, and shared seven-group conformance against Python all pass.
@@ -83,3 +83,23 @@ C++ 1.663/1.634 ms/9436 KiB. No disk-cache flush; synthetic startup
 overhead only, not real product traffic. C and C++ dynamic library
 initialization costs vary by host. Cross-architecture and CI validation
 must be separately recorded.
+
+## Production-readiness follow-up
+
+The production-hardening candidate adds stack-clash protection and explicit
+nonexecutable stack to the existing warnings-as-errors, PIE, fortified,
+RELRO/immediate binding build. C++ refuses malformed double-sign timeout
+tokens such as `+-0` rather than dropping a leading sign and accepting a
+different value. Use canonical decimal timeout tokens 0 through 60;
+duplicate and ambiguous options are refused. Exact common protocol and
+new shared extended native acceptance were exercised on actual normal
+and separately built ASan/UBSan Linux x86-64 and AArch64 binaries
+(8/8 + 9/9 each). Native AArch64 used Ubuntu 24.04 GCC/G++ 13.3, matching
+Jansson 2.14 headers and existing libjansson.so.4/libcrypto, without new
+host package installation. Normal ELF verification showed native
+ET_DYN/PIE, nonexecutable stack, RELRO/NOW, expected dependencies,
+no RPATH/RUNPATH and stack-protection import. Integrated CI and release
+acceptance remain required. No real transport,
+published executable or production mail identity is claimed. A separate
+reviewed shared mail helper may eventually be selected explicitly;
+never disguise that hybrid as an independent native RFC/MIME parser.

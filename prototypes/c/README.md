@@ -71,7 +71,7 @@ same-UID modification, ACL mount-policy deviations, or nonlocal filesystems.
 Checksums are integrity/correlation only; never authentication. A bounded
 follow may incur the final two-second directory lock acquisition.
 
-### Local measurement (x86_64)
+### Earlier baseline measurement (x86_64)
 
 Normal and ASan/UBSan binaries passed all seven shared synthetic conformance
 groups, including both directions of Python interoperability, exact maximum
@@ -84,3 +84,13 @@ C capabilities 0.631 / 0.605 ms / 5576 KiB; Python show
 20.358 / 20.303 ms / 22908 KiB, C show 1.429 / 1.407 ms / 7224 KiB.
 These are local synthetic startup costs, not overall product latency or
 proof of security. Physical or remote transport is not part of this POC.
+
+## Production-readiness follow-up
+
+See [production promotion gates](PRODUCTION.md) for the hardened native
+ELF policy, independently exercised adversarial fixture groups, retained
+resource/consent boundaries and separately proposed mail helper design.
+The hardening candidate passed all 8 common and 9 extended groups on
+native x86-64 and AArch64, for both normal and separately built ASan/UBSan
+binaries, plus normal ELF verification. Integrated CI and release
+acceptance remain required; this is still a local-manual prototype.
