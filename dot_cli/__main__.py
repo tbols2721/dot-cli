@@ -241,7 +241,7 @@ def main():
         if not args.json:
             print("MAIL DRAFT/SELECTED IMPORT ONLY — no send, mailbox access or authenticated reply")
         print(json.dumps(result, ensure_ascii=True, indent=None if args.json else 2))
-        return 2 if args.mail_action == "follow" and result["state"] == "prepared_not_sent" else 0
+        return 2 if args.mail_action == "follow" and result["state"] in mail.PENDING else 0
     if args.command == "local":
         try:
             if args.local_action in ("submit", "reply") and not args.confirm:

@@ -31,7 +31,8 @@ DOMAIN_LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\Z")
 MESSAGE_ID = re.compile(r"<([A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+)@([A-Za-z0-9.-]+)>\Z")
 BOUNDARY = re.compile(r"[A-Za-z0-9'()+_,./:=?-]{1,70}\Z")
 FIELD_NAME = re.compile(rb"[A-Za-z0-9-]+:")
-KINDS = ("mail-draft", "mail-denied", "mail-prepared", "mail-reply")
+KINDS = ("mail-draft", "mail-denied", "mail-prepared", "mail-reply", "mail-sent-binding")
+PENDING = ("prepared_not_sent", "selected_sent_bound")
 
 
 class MailError(Exception):
@@ -48,7 +49,7 @@ def base(state):
 
 def capabilities():
     return {**base("capabilities"), "prepare_rfc5322": True,
-            "selected_reply_import": True, "mail_client_invocation": False,
+            "selected_reply_import": True, "selected_sent_binding": True, "mail_client_invocation": False,
             "email_transport": False, "mailbox_access": False,
             "automatic_send": False, "direct_dot_api": False}
 
@@ -140,9 +141,10 @@ def load(fd, rid):
     denied = local.get(fd, rid, KINDS[1], True)
     prepared = local.get(fd, rid, KINDS[2], True)
     imported = local.get(fd, rid, KINDS[3], True)
+    binding = local.get(fd, rid, KINDS[4], True)
     if denied is not None:
         local.shape(denied, rid, KINDS[1], {"request_digest"})
-        if denied["request_digest"] != draft["digest"] or prepared is not None or imported is not None:
+        if denied["request_digest"] != draft["digest"] or prepared is not None or imported is not None or binding is not None:
             fail("Conflicting mail state.")
     if prepared is not None:
         local.shape(prepared, rid, KINDS[2], {"request_digest", "message_digest", "body"})
@@ -153,16 +155,29 @@ def load(fd, rid):
                 or not hmac.compare_digest(hash_bytes(render(draft, prepared["body"])),
                                            prepared["message_digest"])):
             fail("Prepared mail differs from reviewed draft.")
+    expected_thread = outbound_id(rid)
+    if binding is not None:
+        local.shape(binding, rid, KINDS[4], {"request_digest", "message_id",
+                                             "source_digest", "body_digest"})
+        if (prepared is None or binding["request_digest"] != draft["digest"]
+                or not local.hash_value(binding["source_digest"])
+                or binding["body_digest"] != hash_bytes(body_bytes(prepared["body"]))):
+            fail("Selected Sent binding integrity failed.")
+        expected_thread = bound_message_id(rid, binding["message_id"])
     if imported is not None:
-        local.shape(imported, rid, KINDS[3], {"request_digest", "source_digest", "body_digest",
-                                             "message_id", "body"})
+        fields = {"request_digest", "source_digest", "body_digest", "message_id", "body"}
+        if binding is not None:
+            fields.add("request_message_id")
+        local.shape(imported, rid, KINDS[3], fields)
+        if binding is not None and imported["request_message_id"] != expected_thread:
+            fail("Imported reply thread differs from selected Sent binding.")
         if (prepared is None or imported["request_digest"] != draft["digest"]
                 or not local.hash_value(imported["source_digest"])
                 or not local.hash_value(imported["body_digest"])
                 or not hmac.compare_digest(hash_bytes(body_bytes(imported["body"])), imported["body_digest"])
-                or message_id(imported["message_id"]) == outbound_id(rid)):
+                or message_id(imported["message_id"]) in (outbound_id(rid), expected_thread)):
             fail("Imported reply integrity or correlation failed.")
-    return draft, denied, prepared, imported
+    return draft, denied, prepared, imported, binding
 
 
 def safe_wire(data):
@@ -323,38 +338,85 @@ def text_body(message, body):
     return text
 
 
-def _parse_reply(draft, raw):
+def bound_message_id(rid, value):
+    value = message_id(value)
+    # Do not accept another generated local request identifier as a provider ID.
+    if value.lower().endswith("@dot-cli.invalid>") and value != outbound_id(rid):
+        fail("Selected Sent message ID belongs to another local request.")
+    return value
+
+
+def _parse_sent(draft, prepared, raw):
+    message, body = split_header(safe_wire(raw))
+    if (any(message.get_all(k) for k in ("Cc", "Bcc", "In-Reply-To", "References"))
+            or any(k.lower().startswith("resent-") for k in message.keys())):
+        fail("Select one new Sent message without extra recipients or forwarding headers.")
+    if (address_header(message, "From") != draft["from"]
+            or address_header(message, "To") != draft["to"]
+            or str(singleton(message, "Subject")) != subject(draft["id"])
+            or (message.get_all("Sender") and address_header(message, "Sender") != draft["from"])
+            or (message.get_all("Reply-To") and address_header(message, "Reply-To") != draft["from"])):
+        fail("Selected Sent addresses or subject do not match the prepared request.")
+    actual_id = bound_message_id(draft["id"], str(singleton(message, "Message-ID")))
+    # Require a single text/plain body, not a different displayable HTML
+    # alternative. Canonicalize only line endings and one appended final LF.
+    kind, params, cte = mime(message)
+    if kind != "text/plain":
+        fail("Select a plain text Sent message (no HTML alternative or attachments).")
+    selected = decoded_text(body, params, cte)
+    expected = prepared["body"].replace("\r\n", "\n")
+    normalized = selected.replace("\r\n", "\n")
+    if normalized != expected and (expected.endswith("\n") or normalized != expected + "\n"):
+        fail("Selected Sent body differs from the prepared request.")
+    return {"message_id": actual_id, "source_digest": hash_bytes(raw),
+            "body_digest": hash_bytes(body_bytes(prepared["body"]))}
+
+
+def parse_sent(draft, prepared, raw):
+    try:
+        return _parse_sent(draft, prepared, raw)
+    except (MessageError, UnicodeError, ValueError, TypeError, IndexError,
+            AttributeError, RecursionError, OverflowError):
+        fail("Invalid or unsupported selected Sent message. Nothing written.")
+
+
+def _parse_reply(draft, raw, expected_thread):
     message, body = split_header(safe_wire(raw))
     if message.get_all("Cc") or message.get_all("Bcc"):
         fail("Selected reply must not include additional recipients.")
     if (address_header(message, "From") != draft["to"]
             or address_header(message, "To") != draft["from"]
             or str(singleton(message, "Subject")) != "Re: " + subject(draft["id"])
-            or str(singleton(message, "In-Reply-To")) != outbound_id(draft["id"])):
+            or str(singleton(message, "In-Reply-To")) != expected_thread):
         fail("Selected reply addresses or thread do not match the prepared draft.")
     rid = message_id(str(singleton(message, "Message-ID")))
-    if rid == outbound_id(draft["id"]):
+    if rid in (outbound_id(draft["id"]), expected_thread):
         fail("Reply message ID must differ from the request.")
     selected = text_body(message, body)
     return {"message_id": rid, "source_digest": hash_bytes(raw),
             "body": selected, "body_digest": hash_bytes(body_bytes(selected))}
 
 
-def parse_reply(draft, raw):
+def parse_reply(draft, raw, expected_thread):
     try:
-        return _parse_reply(draft, raw)
+        return _parse_reply(draft, raw, expected_thread)
     except (MessageError, UnicodeError, ValueError, TypeError, IndexError,
             AttributeError, RecursionError, OverflowError):
         fail("Invalid or unsupported selected mail. Nothing written.")
 
 
-def status(draft, denied, prepared, imported):
-    state = "denied" if denied else "reply_imported" if imported else "prepared_not_sent" if prepared else "draft"
+def status(draft, denied, prepared, imported, binding=None):
+    state = "denied" if denied else "reply_imported" if imported else "selected_sent_bound" if binding else "prepared_not_sent" if prepared else "draft"
     result = {**base(state), "id": draft["id"], "request_digest": draft["digest"],
               "from": draft["from"], "to": draft["to"], "subject": subject(draft["id"]),
               "message_id": outbound_id(draft["id"])}
     if prepared:
         result["message_digest"] = prepared["message_digest"]
+    if binding:
+        result.update(generated_message_id=outbound_id(draft["id"]),
+                      message_id=binding["message_id"],
+                      sent_source_digest=binding["source_digest"],
+                      sent_body_digest=binding["body_digest"])
     if imported:
         result.update(reply=imported["body"], body_digest=imported["body_digest"],
                       source_digest=imported["source_digest"], reply_message_id=imported["message_id"])
@@ -370,7 +432,7 @@ def run(args, body=None, raw=None):
     if action == "init":
         with local.locked_inbox(args.outbox, create=True):
             return base("initialized")
-    if action in ("prepare", "export", "import-reply") and not args.confirm:
+    if action in ("prepare", "export", "import-reply", "bind-sent") and not args.confirm:
         fail("Explicit --confirm required. Nothing written.")
     if action == "follow":
         if not 0 <= args.seconds <= 60:
@@ -379,7 +441,7 @@ def run(args, body=None, raw=None):
         while True:
             with local.locked_inbox(args.outbox) as fd:
                 result = status(*load(fd, local.request_id(args.id)))
-            if result["state"] != "prepared_not_sent" or time.monotonic() >= deadline:
+            if result["state"] not in PENDING or time.monotonic() >= deadline:
                 return result
             time.sleep(min(.1, max(0, deadline - time.monotonic())))
     with local.locked_inbox(args.outbox) as fd:
@@ -396,8 +458,8 @@ def run(args, body=None, raw=None):
             local.publish(fd, rid, KINDS[0], draft)
             return {**status(draft, None, None, None), "bytes": len(data), "preview": body}
         rid = local.request_id(args.id)
-        draft, denied, prepared, imported = load(fd, rid)
-        result = status(draft, denied, prepared, imported)
+        draft, denied, prepared, imported, binding = load(fd, rid)
+        result = status(draft, denied, prepared, imported, binding)
         if action == "show":
             return result
         if action == "deny":
@@ -420,18 +482,46 @@ def run(args, body=None, raw=None):
                 fail("Different prepared draft already exists.")
             if prepared is None:
                 local.publish(fd, rid, KINDS[2], candidate)
-            return status(draft, None, candidate, imported)
+            return status(draft, None, candidate, imported, binding)
         if prepared is None:
             fail("No matching prepared mail draft.")
+        if action in ("compose", "export") and binding is not None:
+            fail("A selected Sent copy is already bound. Use show or import the reply.")
+        if action == "compose":
+            if imported is not None:
+                fail("A reply is already imported. Do not compose the request again.")
+            return {**result, "body": prepared["body"]}
         if action == "export":
             return render(draft, prepared["body"])
+        if action in ("inspect-sent", "bind-sent"):
+            if imported is not None and binding is None:
+                fail("Cannot bind a Sent copy after an imported reply.")
+            selected = parse_sent(draft, prepared, raw)
+            candidate = local.envelope(rid, KINDS[4], request_digest=draft["digest"], **selected)
+            if binding is not None and binding != candidate:
+                fail("A different selected Sent copy is already bound. Nothing overwritten.")
+            if action == "inspect-sent":
+                return {**base("selected_sent_preview"), "id": rid,
+                        "request_digest": draft["digest"], "from": draft["from"], "to": draft["to"],
+                        "subject": subject(rid), "message_id": selected["message_id"],
+                        "source_digest": selected["source_digest"], "body_digest": selected["body_digest"],
+                        "preview": prepared["body"]}
+            if not local.hash_value(args.source_digest) or not hmac.compare_digest(
+                    args.source_digest, selected["source_digest"]):
+                fail("Selected Sent copy differs from inspected bytes. Nothing written.")
+            if binding is None:
+                local.publish(fd, rid, KINDS[4], candidate)
+            return status(draft, None, prepared, imported, candidate)
         if action in ("inspect-reply", "import-reply"):
-            selected = parse_reply(draft, raw)
+            expected_thread = binding["message_id"] if binding else outbound_id(rid)
+            selected = parse_reply(draft, raw, expected_thread)
+            if binding is not None:
+                selected["request_message_id"] = expected_thread
             candidate = local.envelope(rid, KINDS[3], request_digest=draft["digest"], **selected)
             if action == "inspect-reply":
                 return {**base("selected_reply_preview"), "id": rid, "request_digest": draft["digest"],
                         "source_digest": selected["source_digest"], "body_digest": selected["body_digest"],
-                        "reply_message_id": selected["message_id"], "preview": selected["body"]}
+                        "reply_message_id": selected["message_id"], "request_message_id": expected_thread, "preview": selected["body"]}
             if not local.hash_value(args.source_digest) or not hmac.compare_digest(
                     args.source_digest, selected["source_digest"]):
                 fail("Selected reply differs from inspected bytes. Nothing written.")
@@ -439,7 +529,7 @@ def run(args, body=None, raw=None):
                 fail("A different selected reply already exists. Nothing overwritten.")
             if imported is None:
                 local.publish(fd, rid, KINDS[3], candidate)
-            return status(draft, None, prepared, candidate)
+            return status(draft, None, prepared, candidate, binding)
         fail("Unsupported mail action.")
 
 
@@ -452,14 +542,14 @@ def add_parser(sub):
     draft = actions.add_parser("draft", help="review text from stdin and two explicit addresses")
     draft.add_argument("--from", dest="sender", required=True)
     draft.add_argument("--to", dest="recipient", required=True)
-    for action in ("prepare", "export", "deny", "show", "inspect-reply", "import-reply", "follow"):
+    for action in ("prepare", "export", "compose", "deny", "show", "inspect-sent", "bind-sent", "inspect-reply", "import-reply", "follow"):
         child = actions.add_parser(action)
         child.add_argument("id")
-        if action in ("prepare", "export", "import-reply"):
+        if action in ("prepare", "export", "import-reply", "bind-sent"):
             child.add_argument("--confirm", action="store_true")
         if action == "prepare":
             child.add_argument("--request-digest", required=True)
-        if action == "import-reply":
+        if action in ("import-reply", "bind-sent"):
             child.add_argument("--source-digest", required=True)
         if action == "follow":
             child.add_argument("--seconds", type=int, default=30)
@@ -467,10 +557,10 @@ def add_parser(sub):
 
 def invoke(args, payload):
     """CLI boundary: no raw message to terminal, and no input echoed on error."""
-    if args.mail_action in ("prepare", "export", "import-reply") and not args.confirm:
+    if args.mail_action in ("prepare", "export", "import-reply", "bind-sent") and not args.confirm:
         fail("Explicit --confirm required. Nothing written.")
     if args.mail_action == "export" and (args.json or sys.stdout.isatty()):
         fail("Export requires nonterminal stdout and no --json.")
     body = payload() if args.mail_action in ("draft", "prepare") else None
-    raw = sys.stdin.buffer.read(RAW_LIMIT + 1) if args.mail_action in ("inspect-reply", "import-reply") else None
+    raw = sys.stdin.buffer.read(RAW_LIMIT + 1) if args.mail_action in ("inspect-reply", "import-reply", "inspect-sent", "bind-sent") else None
     return run(args, body, raw)

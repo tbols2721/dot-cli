@@ -264,6 +264,104 @@ class MailTests(unittest.TestCase):
         finally:
             os.close(slave);os.close(master)
 
+    def sent_copy(self, prepared, *, headers=None, body=None):
+        values = {"From": "Owner <"+OWNER+">", "To": DOT,
+                  "Subject": prepared["subject"], "Message-ID": "<provider-rewritten@example.invalid>",
+                  "MIME-Version": "1.0", "Content-Type": "text/plain; charset=utf-8",
+                  "Content-Transfer-Encoding": "8bit"}
+        values.update(headers or {})
+        prefix = "\r\n".join(k+": "+v for k,v in values.items() if v is not None)
+        return prefix.encode("ascii")+b"\r\n\r\n"+(
+            TEXT.replace("\n","\r\n").encode()+b"\r\n" if body is None else body)
+
+    def bind(self,p,raw,preview=None):
+        preview=preview or self.call("inspect-sent",p["id"],body=raw)
+        return self.call("bind-sent",p["id"],"--source-digest",preview["source_digest"],"--confirm",body=raw)
+
+    def test_selected_sent_binding_actual_provider_id_and_replay(self):
+        p=self.prepare()
+        composed=self.call("compose",p["id"])
+        self.assertEqual((composed["from"],composed["to"],composed["subject"],composed["body"]),
+                         (OWNER,DOT,p["subject"],TEXT))
+        raw=self.sent_copy(p)
+        preview=self.call("inspect-sent",p["id"],body=raw)
+        self.assertEqual(preview["source_digest"],hashlib.sha256(raw).hexdigest())
+        self.assertEqual(preview["preview"],TEXT)
+        self.assertFalse(self.path(p,"sent-binding").exists())
+        self.call("bind-sent",p["id"],"--source-digest",preview["source_digest"],body=raw,code=1)
+        self.call("bind-sent",p["id"],"--source-digest","0"*64,"--confirm",body=raw,code=1)
+        bound=self.bind(p,raw,preview)
+        self.assertEqual(bound["state"],"selected_sent_bound")
+        self.assertEqual(bound["generated_message_id"],p["message_id"])
+        self.assertEqual(bound["message_id"],"<provider-rewritten@example.invalid>")
+        path=self.path(p,"sent-binding"); before=path.stat(),path.read_bytes()
+        self.assertEqual(bound,self.bind(p,raw,preview))
+        self.assertEqual((before[0].st_ino,before[0].st_mtime_ns,before[1]),
+                         (path.stat().st_ino,path.stat().st_mtime_ns,path.read_bytes()))
+        self.assertEqual(self.call("show",p["id"]),bound)
+        self.call("compose",p["id"],code=1)
+        self.call("follow",p["id"],"--seconds","0",code=2)
+        self.call("inspect-reply",p["id"],body=self.reply(p),code=1)
+        raw_reply=self.reply(bound)
+        result=self.imported(bound,raw_reply)
+        self.assertEqual(result["reply"],ANSWER)
+        self.assertEqual(result["message_id"],bound["message_id"])
+        self.assertEqual(self.call("follow",p["id"])["state"],"reply_imported")
+        self.assertEqual(self.imported(bound,raw_reply),result)
+        self.assertEqual(self.path(p,"reply").stat().st_mode & 0o777,0o600)
+        self.assertEqual(json.loads(self.path(p,"reply").read_bytes())["request_message_id"],bound["message_id"])
+        self.call("inspect-sent",p["id"],body=self.sent_copy(p,headers={"Message-ID":"<different@example.invalid>"}),code=1)
+        self.assertEqual(self.call("show",p["id"]),result)
+
+    def test_selected_sent_negative_and_mime_bounds(self):
+        p=self.prepare();raw=self.sent_copy(p)
+        for headers in ({"From":DOT},{"To":OWNER},{"Subject":"Wrong"},{"Cc":DOT},{"Bcc":DOT},
+                        {"Message-ID":None},{"Message-ID":"<x@dot-cli.invalid>"},
+                        {"Sender":DOT},{"Reply-To":DOT},{"In-Reply-To":"<x@example.invalid>"},
+                        {"References":"<x@example.invalid>"},{"Resent-To":DOT},
+                        {"Content-Type":"multipart/alternative; boundary=b"},
+                        {"Content-Disposition":"attachment"}):
+            with self.subTest(headers=headers):
+                self.call("inspect-sent",p["id"],body=self.sent_copy(p,headers=headers),code=1)
+        for data in (b"", b"changed", b"x"*262145, b"\x1b", TEXT.replace("\n","\r\n").encode()+b"\r\n\r\n",
+                     b"> "+TEXT.replace("\n","\r\n").encode()):
+            self.call("inspect-sent",p["id"],body=self.sent_copy(p,body=data),code=1)
+        for header in (b"From: "+OWNER.encode(),b"Message-ID: <dupe@example.invalid>",b"Subject: "+p["subject"].encode()):
+            self.call("inspect-sent",p["id"],body=header+b"\r\n"+raw,code=1)
+        self.assertFalse(self.path(p,"sent-binding").exists())
+        encoded=base64.encodebytes(TEXT.replace("\n","\r\n").encode()).replace(b"\n",b"\r\n")
+        preview=self.call("inspect-sent",p["id"],body=self.sent_copy(p,headers={"Content-Transfer-Encoding":"base64"},body=encoded))
+        self.assertEqual(preview["preview"],TEXT)
+        self.call("bind-sent",p["id"],"--source-digest",preview["source_digest"],"--confirm",body=raw,code=1)
+        self.assertFalse(self.path(p,"sent-binding").exists())
+        self.assertEqual(self.call("show",p["id"])["state"],"prepared_not_sent")
+        # Different subject and request identity cannot be replayed.
+        other=self.prepare()
+        self.call("inspect-sent",other["id"],body=raw,code=1)
+
+    def test_binding_denied_late_corrupt_and_concurrent(self):
+        d=self.draft()
+        self.call("inspect-sent",d["id"],body=self.sent_copy(d),code=1)
+        self.call("deny",d["id"])
+        self.call("inspect-sent",d["id"],body=self.sent_copy(d),code=1)
+        p=self.prepare();self.imported(p,self.reply(p))
+        self.call("inspect-sent",p["id"],body=self.sent_copy(p),code=1)
+        p=self.prepare(); raw=self.sent_copy(p); preview=self.call("inspect-sent",p["id"],body=raw)
+        cmd=("bind-sent",p["id"],"--source-digest",preview["source_digest"],"--confirm")
+        fixture=self.root/"sent.eml";fixture.write_bytes(raw);fixture.chmod(0o600)
+        with fixture.open("rb") as a, fixture.open("rb") as b:
+            children=[subprocess.Popen(self.command(*cmd),stdin=stream,stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE,cwd=self.root) for stream in (a,b)]
+            outcomes=[]
+            for child in children:
+                out,err=child.communicate(timeout=9);self.assertEqual(child.returncode,0,err)
+                outcomes.append(json.loads(out))
+        self.assertEqual(*outcomes)
+        path=self.path(p,"sent-binding"); obj=json.loads(path.read_bytes())
+        obj["body_digest"]="0"*64;path.write_bytes(self.canonical(obj))
+        self.call("show",p["id"],code=1)
+        self.call("inspect-reply",p["id"],body=self.reply(outcomes[0]),code=1)
+
     def test_private_storage_and_tampered_import(self):
         target=self.root/"outside";target.write_bytes(b"untouched");target.chmod(0o600)
         for make in (lambda path:path.symlink_to(target),lambda path:os.link(target,path),lambda path:os.mkfifo(path,0o600)):
