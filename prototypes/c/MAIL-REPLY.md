@@ -91,7 +91,9 @@ explicit local UUID + descriptor lock + prepared/bound record validation
   order. Optional MIME-Version 1.0 only; no Content-Disposition, Content-ID
   or Content-Location, no extra multipart parameters, no nesting or
   attachment fields. Boundary 1–70 approved ASCII bytes, quoted or valid
-  unquoted token. A single forward traversal stores exactly two borrowed
+  unquoted token (apostrophes require quoting to avoid ambiguous extended
+  parameters in normative Python; the older Rust subset may accept an
+  unquoted apostrophe, which C deliberately refuses). A single forward traversal stores exactly two borrowed
   spans into immutable normalized wire; no recursion/part allocation.
   Require exact delimiter/closing line, reject extra boundary, premature
   closure, missing/extra part, non-space/tab preamble or epilogue and
@@ -169,7 +171,7 @@ ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
 
 The new focused suite inherits all eight unchanged shared selected-reply
 groups. Four additional groups check actual CLI flags and review options,
-boundary extremes/opaque HTML, 196 finite seeded raw mutations/valid
+boundary extremes/opaque HTML, 198 finite seeded raw mutations/valid
 examples (reject native-only acceptance; exact previews on accepted
 inputs; no writes), and native prepare→Sent→reply with held lock, actual
 RLIMIT_FSIZE publication failure, concurrent different replies (only one

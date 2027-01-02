@@ -39,7 +39,7 @@ static bool mail_boundary(const struct mail_headers *h,struct mail_span *boundar
     for(size_t i=0;i<value.n;i++){
         unsigned char c=value.p[i];
         if(!mail_ascii_alnum(c)&&!strchr("'()+_,./:=?-",c))return mail_fail();
-        if(!quoted&&strchr("()<>@,;:\\\"/[]?=",c))return mail_fail();
+        if(!quoted&&(c==39U||strchr("()<>@,;:\\\"/[]?=",c)))return mail_fail();
     }
     *boundary=value;return true;
 }

@@ -49,6 +49,7 @@ class CReplyContract(SelectedReplyContract):
             raw.rstrip(b"\r\n"),
             raw.replace(b"\r\n", b"\n"),
             raw.replace(b'"alt-1"', b'alt-1'),
+            raw.replace(b"alt-1", b"a'b"),
             raw.replace(b"\r\n\r\n--alt-1", b"\r\n\r\n \t\r\n--alt-1", 1) + b" \t\r\n",
             alternative(p, reverse=True, html=b"<opaque>not interpreted</opaque>"),
         ):
@@ -74,6 +75,11 @@ class CReplyContract(SelectedReplyContract):
             alternative(p, html=b"bad\x00"),
             alternative(p, html=b"bad\x7f"),
         )
+        # Unquoted apostrophes are ambiguous to normative Python's RFC
+        # parameter parser. Quoted spelling above is valid; exact same
+        # delimiters with unquoted values must be refused by C.
+        cases += tuple(raw.replace(b"alt-1", value).replace(b'"'+value+b'"', value)
+                       for value in (b"a'b", b"'a", b"a'", b"a''b", b"a'b'c", b"utf-8''abc"))
         for bad in cases:
             self.call(m.CAND, "inspect-reply", rid, body=bad, code=1)
             self.call(m.CAND, "import-reply", rid, "--source-digest", m.digest(bad), "--confirm", body=bad, code=1)
@@ -91,6 +97,8 @@ class CReplyContract(SelectedReplyContract):
         plain = m.selected(p)
         multi = alternative(p)
         cases = [plain, multi, alternative(p, reverse=True), plain.replace(b"\r\n", b"\n")]
+        quoted = multi.replace(b"alt-1", b"a'b")
+        cases += [quoted, quoted.replace(b"\"a'b\"", b"a'b")]
         rng = random.Random(74382)
         alphabet = b"ABCxyz012 :;=<>@\r\n\x00\x7f\xff"
         for base in (plain, multi):
