@@ -25,6 +25,9 @@ HTML alternatives are opaque, never rendered or decoded. Native local
 draft creation uses OS randomness and metadata-only review, exact review
 digest and byte count plus confirmation for preparation; RFC export
 requires explicit confirmation and nonterminal stdout without JSON.
+Validation refusal occurs before wire output, but stdout I/O failure may
+leave partial bytes at the destination. An unsuccessful export is invalid:
+never send it or retry blindly; discard only the partial file you own.
 Native compose/export refuse once any reply is imported or Sent is bound;
 follow reads only one explicit local record with bounded waiting. See
 [mail adapter](docs/MAIL-ADAPTER.md) and [native reply limits](prototypes/rust/MAIL-REPLY.md).

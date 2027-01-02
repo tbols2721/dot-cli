@@ -102,7 +102,13 @@ immutable prepared record → compose / explicitly confirmed raw export
   is a distinct new local action (new UUID), not resend. Concurrent
   cooperating processes serialize in existing descriptor-anchored flock.
 - Export requires confirmation, no `--json` and nonterminal stdout;
-  no wire bytes on failure. Compose and export refuse after Sent binding
+  validation refusal occurs before any wire output. Stdout is a stream, not
+  an atomic publication: an I/O error (for example, a closed pipe or full
+  destination) can occur after partial bytes have reached the sink. An
+  unsuccessful export is invalid; never send or silently retry it. Discard
+  only the incomplete output file you explicitly created, leave the local
+  outbox unchanged, and review the error and exact request before deciding
+  whether to export anew. Compose and export refuse after Sent binding
   or any imported reply. This is deliberately stricter than legacy Python
   export after unbound reply; no implication that exporting again is safe.
 - Follow releases the directory lock before its bounded sleep and reads
@@ -144,7 +150,8 @@ mixed-client prep/wire/compose, 65,536-byte exact limit, 40 seeded altered
 bodies, address/header/control and file/metadata refusals, confirmation,
 idempotence/concurrency, actual pseudo-terminal export refusal, and real
 bounded local follow completed by an independently initiated synthetic
-import. It also asserts no output/writes on export or state errors. Existing
+import. It asserts no wire output or durable change on validation refusal;
+this is not an assertion of atomic stdout during sink I/O failure. Existing
 eight-group Sent and reply fixtures remain independent required scopes;
 only their capability declarations/now-supported actions change.
 
