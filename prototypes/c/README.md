@@ -1,5 +1,11 @@
 # C local-manual experiment
 
+The separate [native C prepared-request stage](MAIL-PREPARE.md) supports
+local mail draft/prepare/compose/export/deny/show/follow and validated
+readback of selected records written by Python/Rust. It does not implement
+selected RFC inspection/import or remote access. The existing local-manual
+contract remains unchanged.
+
 Independent C17 implementation of the reviewed Python manual protocol, not a
 direct or automatic Dot transport. This binary implements only `capabilities`
 and the `local` commands in [the protocol](../../docs/LOCAL-HANDOFF.md).

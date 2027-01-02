@@ -68,6 +68,17 @@ this new source requires actual protected PR/main runs; no prior local
 result substitutes. No release, signing, secrets or live mail workflow
 is introduced.
 
+### C prepared-request scope (separate from full local mail)
+
+The C stage supports preparation, compose/export, denial, and validated
+status/follow of explicit local records. It does not implement selected
+RFC Sent/reply inspection or import. The existing native contexts run the
+eleven-group [C preparation test](conformance/mail_c_prepare.py) three times:
+Python/C, Rust/C, and Python/instrumented C. The full local mail contract
+remains Rust/Python only. See [C exact limits and commands](prototypes/c/MAIL-PREPARE.md).
+All earlier normal and ASan/UBSan, ELF, pair/assembly and offline gates,
+permissions, context names and dependency setup remain unchanged.
+
 ## Local reproduction
 
 ```sh
