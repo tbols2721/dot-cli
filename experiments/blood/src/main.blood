@@ -1,0 +1,51 @@
+namespace dotcli
+
+// Only capabilities and explicit refusal are implemented. This is deliberate:
+// no unverified filesystem or digest primitive, not a complete handoff client.
+@derive(Copy, Eq)
+pub enum Command {
+    Capabilities,
+    LocalUnavailable,
+    Invalid,
+}
+
+pub fn classify(args: Vec<str>) -> Command {
+    if args.len() == 2 && args[0] == "--json" && args[1] == "capabilities" {
+        return .Capabilities
+    }
+    if args.len() >= 2 && args[0] == "--json" && args[1] == "local" {
+        return .LocalUnavailable
+    }
+    .Invalid
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let args = std.os.args()
+    match classify(args) {
+        .Capabilities => {
+            std.sys.Stdio.write_out("{\"schema\":1,\"mock\":false,\"local_manual\":false,\"local_manual_requires_connected_computer_and_explicit_chat\":true,\"direct_dot_api\":false,\"automatic_wake\":false,\"email_transport\":false,\"codex_transport\":false,\"account_history_import\":false}\n")?
+            0
+        },
+        .LocalUnavailable => {
+            std.sys.Stdio.eprintln("{\"error\":\"Blood experiment does not implement local handoff. Nothing written.\",\"transport\":\"local-manual\"}")
+            1
+        },
+        .Invalid => {
+            std.sys.Stdio.eprintln("{\"error\":\"Unsupported experimental command. Nothing written.\",\"transport\":\"local-manual\"}")
+            1
+        },
+    }
+}
+
+test "exact capabilities only" {
+    assert classify(["--json", "capabilities"]) == .Capabilities
+    assert classify(["--json", "capabilities", "extra"]) == .Invalid
+    assert classify(["capabilities"]) == .Invalid
+    assert classify([]) == .Invalid
+}
+
+test "all local operations unavailable" {
+    assert classify(["--json", "local", "--inbox", "/tmp/synthetic", "init"]) == .LocalUnavailable
+    assert classify(["--json", "local"]) == .LocalUnavailable
+    assert classify(["--json", "local", "--inbox", "/tmp/synthetic", "submit", "id", "--confirm"]) == .LocalUnavailable
+}

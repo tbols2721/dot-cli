@@ -1,0 +1,60 @@
+# Proposed separate experimental job, not active. Requires review and root approval.
+name: Blood experimental capabilities only
+on:
+  push:
+    branches: [experiment/blood-v0.0.19]
+permissions:
+  contents: read
+jobs:
+  experimental:
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: linux-x86_64
+            digest: 1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8
+          - runner: ubuntu-24.04-arm
+            arch: linux-arm64
+            digest: 248d179c4d42c238a05ab8508b5de2c9ee32782290532274e8056393e46d1e90
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verified archive and isolated experiment
+        env:
+          ARCH: ${{ matrix.arch }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          case "$(uname -m):$ARCH" in x86_64:linux-x86_64|aarch64:linux-arm64) ;; *) exit 1;; esac
+          work=$(mktemp -d /tmp/blood-poc.XXXXXXXX)
+          trap 'sudo rm -rf -- "$work"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 536870912 --max-time 120 "https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-$ARCH.tar.gz" -o "$work/archive"
+          python3 experiments/blood/ci/extract.py "$work/archive" "$work/toolchain" "$DIGEST"
+          rm -- "$work/archive"
+          mkdir "$work/home" "$work/project"
+          cp experiments/blood/src/{package.blood,main.blood} "$work/project/"
+          cp experiments/blood/tests/test_experimental.py "$work/test.py"
+          sudo chown -R nobody:nogroup "$work"
+          # No credentials in child environment, no network, different UID
+          # and PID namespace. No fallback if namespace isolation is unavailable.
+          sudo unshare --net --mount --pid --fork --mount-proc \
+            runuser -u nobody -- env -i HOME="$work/home" PATH="/usr/bin:/bin" LC_ALL=C WORK="$work" \
+            /bin/bash -c '
+              set -euo pipefail
+              ulimit -c 0
+              ulimit -f 262144
+              cd "$WORK/project"
+              compiler="$WORK/toolchain/blood"
+              version=$(timeout 30 "$compiler" --version)
+              printf "%s\n" "$version"
+              [[ "$version" =~ (^|[[:space:]])0\.0\.19($|[[:space:]]) ]]
+              timeout 120 "$compiler" check
+              timeout 120 "$compiler" test
+              timeout 120 "$compiler" lint
+              timeout 120 "$compiler" build dotcli.main -o "$WORK/dot-cli"
+              python3 -B "$WORK/test.py" "$WORK/dot-cli"
+            '
