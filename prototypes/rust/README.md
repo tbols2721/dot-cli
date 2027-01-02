@@ -1,9 +1,11 @@
-# Rust local-manual prototype
+# Rust local-manual and selected-Sent prototype
 
 **Research only, not installed or released.** This independently implements
 protocol 1 in [the Python reference](../../docs/LOCAL-HANDOFF.md). It does
-not implement the mock, email, Codex adapter, provider identity or automatic
-wake. No credentials, sockets, network calls, shell execution, remote
+not implement the mock, email transport, Codex adapter, provider identity or automatic
+wake. Its bounded native selected-Sent stage reads Python-prepared local mail
+records and supports inspection, binding and status only; see
+[Selected-Sent implementation](MAIL-SENT.md). No credentials, sockets, network calls, shell execution, remote
 delivery or account-history access. The existing Python CLI remains intact.
 
 ## Build and use

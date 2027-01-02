@@ -42,6 +42,20 @@ completed on both architectures. The experiment workflow is excluded from
 main; no Blood compiler download, build or execution occurs in ordinary CI.
 See [actual scope and limits](experiments/blood/BLOOD-POC.md).
 
+### Scoped Rust mail tests (separate from the full mail gate)
+
+The Rust selected-Sent implementation is a separate bounded source stage.
+The existing full cross-client mail harness remains unchanged and does not
+pass on this partial candidate; its true capability flags intentionally
+report no native preparation or reply import. Use the scoped actual process
+test `python3 -B conformance/mail_sent_binding.py --reference ./dot-cli --candidate "$BIN"`
+after a locked offline native build; see [exact contract and local evidence](prototypes/rust/MAIL-SENT.md).
+The existing local-manual native matrix, Python offline tests and all
+required hosted contexts are unchanged. The focused mail suite is not yet
+a required hosted context; review and add it separately before claiming
+hosted native selected-Sent assurance. No release, signing, secrets or live
+mail workflow is introduced.
+
 ## Local reproduction
 
 ```sh

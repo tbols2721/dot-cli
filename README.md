@@ -117,6 +117,14 @@ ordinary CI or on the owner computer.
 
 ## Prepared email and selected reply (local prototype)
 
+The Rust client now has a separately scoped native selected-Sent implementation
+(`mail capabilities`, `show`, `inspect-sent`, `bind-sent`). It reads
+Python-prepared records and writes a canonical correlated local binding.
+Python still owns draft/prepare/export and selected reply import in this
+workflow. This is not full native mail interoperability or delivery.
+See [Rust selected-Sent scope and tests](prototypes/rust/MAIL-SENT.md).
+
+
 For a Dot whose official email channel is already connected, the Python
 CLI can prepare a single reviewed RFC message and import one deliberately
 selected reply locally. The owner separately sends through an existing

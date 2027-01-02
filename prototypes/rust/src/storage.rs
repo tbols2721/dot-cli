@@ -100,7 +100,18 @@ impl Inbox {
 
     fn name(rid: &str, kind: &str) -> Result<String> {
         protocol::check_id(rid)?;
-        if !matches!(kind, "draft" | "denied" | "request" | "reply") {
+        if !matches!(
+            kind,
+            "draft"
+                | "denied"
+                | "request"
+                | "reply"
+                | "mail-draft"
+                | "mail-denied"
+                | "mail-prepared"
+                | "mail-reply"
+                | "mail-sent-binding"
+        ) {
             return Err("Unsupported kind.");
         }
         Ok(format!("{rid}.{kind}.json"))
