@@ -186,12 +186,15 @@ without the experiment workflow; it does not execute this compiler.
 
 ## Separate native CI and release gate
 
-The proposed [native workflow](../.github/workflows/native-linux.yml) and
+The [native workflow](../.github/workflows/native-linux.yml) and
 [actual executable test driver](../tools/native-linux-test.sh) are separate
-from the existing required Python `offline` check. At introduction this is
-not a required branch context: both native jobs must run successfully on
-the exact reviewed revision before maintainers consider making them
-required. Hosted results are not implied by the workflow source.
+from the existing Python `offline` check. Both native context names
+and `offline` are now required by the strict default branch ruleset,
+GitHub Actions integration 15368. This change followed actual successful
+PR and main checks on the independently reviewed exact source. The rule
+update did not change protected PR, no-bypass, force-push/deletion or
+immutable tag settings. Hosted results for future versions still require
+actual check success, not merely workflow source.
 
 - Jobs are named `native-linux (x86_64)` and `native-linux (aarch64)`, using
   actual GitHub-hosted `ubuntu-24.04` and `ubuntu-24.04-arm` runners,
@@ -242,6 +245,33 @@ required. Hosted results are not implied by the workflow source.
   job. Do not bypass or retry blindly. Packaging, dependency/license
   review, checksums, real installation and separate release authorization
   remain subsequent gates. No auto-release follows a green result.
+
+### Verified introduction
+
+Exact reviewed native CI candidate
+`066f75d732972ef89160ba996d6040741555d18e` was merged by protected
+squash in [PR12](https://github.com/tbols2721/dot-cli/pull/12), yielding
+main `26026e33467ae69426d224911b85f1081bf365ca`, exact reviewed tree
+`c3f08552810ae31bd33b451bd9be695c05f1ff19`. Both jobs in the
+[exact main native run](https://github.com/tbols2721/dot-cli/actions/runs/53235827991)
+reported success, not a skipped or simulated architecture:
+
+| Actual runner | Normal protocol pairs | Normal C/C++ extended | Sanitizer protocol pairs | Sanitizer C/C++ extended | Additional verified checks |
+|---|---:|---:|---:|---:|---|
+| [x86-64](https://github.com/tbols2721/dot-cli/actions/runs/53235827991/job/164859479114) | 80 | 18 | 32 | 18 | Rust 2; assembly 3 (40,960 finite cases) + rejecting adapter; C-family ELF |
+| [AArch64](https://github.com/tbols2721/dot-cli/actions/runs/53235827991/job/164859479362) | 80 | 18 | 32 | 18 | Rust 2; assembly 3 (40,960 finite cases) + rejecting adapter; C-family ELF |
+
+The total is 148 common and extended test groups on each architecture,
+plus separately identified Rust and assembly coverage. The [exact main
+offline job](https://github.com/tbols2721/dot-cli/actions/runs/53235828082/job/164859479436)
+passed 46 tests and the checksum-pinned redacted secret scan found no leaks.
+The previous first native draft failed closed on Cargo's hard-linked
+release artifact; the final source stages a byte-identical new
+single-link copy and retains the ELF architecture and file guards.
+The corrected exact postmerge logs contain the actual check counts and
+final success markers. This is native local-file protocol acceptance,
+not production deployment, signed/installed package acceptance, live
+mail, a real Dot API or Blood parity.
 
 Source for available public labels:
 [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)

@@ -1,7 +1,7 @@
 # Pipeline runbook
 
 **Repository:** dot-cli  
-**Scope:** Current default branch `main`, verified against source commit `07cadb0d01b1f611ab30d2c7ea4fbf8dd9acf153` on 2027-01-01. Workflow files are the executable authority. This document explains their operation; it does not change their behavior or grant permission to run releases.
+**Scope:** Current default branch `main`, verified against source commit `26026e33467ae69426d224911b85f1081bf365ca` on 2027-01-02. Workflow files are the executable authority. This document explains their operation; it does not change their behavior or grant permission to run releases.
 
 ## Architecture and trust boundary
 
@@ -26,9 +26,13 @@ and `native-linux (aarch64)`, 25 minutes each. It checks native executable
 identity, all ten real local-protocol pairs, C-family ELF and C/C++ extended
 hardening, separate ASan/UBSan binaries, Rust unit and assembly core/reject
 fixtures. Read [native experiment evidence and test matrix](docs/NATIVE-EXPERIMENTS.md)
-for the distinct coverage classes and exact script. New contexts are not
-required until separately reviewed actual hosted success and verified
-settings. No provider, credentials, artifact publication, or live mailbox.
+for the distinct coverage classes and exact script. After independently reviewed PR12 and exact post-main success, both
+native contexts and `offline` are required by the active strict default
+branch ruleset, all pinned to GitHub Actions integration 15368. The
+verified policy retains protected pull requests, resolved review threads,
+no bypass, no force push or deletion. Immutable release-tag rules are
+unchanged. See the [exact successful main native run](https://github.com/tbols2721/dot-cli/actions/runs/53235827991)
+and [offline run](https://github.com/tbols2721/dot-cli/actions/runs/53235828082). No provider, credentials, artifact publication, or live mailbox.
 Do not silently substitute fixture-only or skipped native jobs for passed
 checks. There are no signing credentials, live mailbox tests, or native
 publication workflows in this experiment. Blood source is retained as a
