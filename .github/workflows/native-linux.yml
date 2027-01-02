@@ -1,0 +1,65 @@
+name: Native Linux local protocol
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  native-linux:
+    name: native-linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    env:
+      EXPECTED_ARCH: ${{ matrix.arch }}
+      RUST_VERSION: '1.100.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify runner and install authenticated distribution tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'Exact checkout: %s; native architecture: %s\n' "$GITHUB_SHA" "$EXPECTED_ARCH"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libssl-dev binutils
+          dpkg-query -W -f='${Package}=${Version}\n' gcc g++ make pkg-config libjansson-dev libssl-dev binutils
+          python3 --version
+          cc --version
+          c++ --version
+          pkg-config --modversion jansson openssl
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustc "+$RUST_VERSION" --version --verbose
+          cargo "+$RUST_VERSION" --version
+      - name: Materialize tracked source and fetch locked Rust dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/dot-native.XXXXXXXX")
+          mkdir "$dir/source" "$dir/home" "$dir/cargo" "$dir/target" "$dir/logs"
+          git archive HEAD | tar -xf - -C "$dir/source"
+          rustup_home=$(rustup show home)
+          test -d "$rustup_home"
+          env -i PATH="$PATH" HOME="$dir/home" CARGO_HOME="$dir/cargo" RUSTUP_HOME="$rustup_home" CARGO_TARGET_DIR="$dir/target" LC_ALL=C.UTF-8 \
+            cargo "+$RUST_VERSION" fetch --locked --manifest-path "$dir/source/prototypes/rust/Cargo.toml"
+          printf 'NATIVE_ROOT=%s\nNATIVE_RUSTUP_HOME=%s\n' "$dir" "$rustup_home" >> "$GITHUB_ENV"
+      - name: Build and exercise real native executables
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          env -i PATH="$PATH" HOME="$NATIVE_ROOT/home" CARGO_HOME="$NATIVE_ROOT/cargo" RUSTUP_HOME="$NATIVE_RUSTUP_HOME" CARGO_TARGET_DIR="$NATIVE_ROOT/target" LC_ALL=C.UTF-8 \
+            bash "$NATIVE_ROOT/source/tools/native-linux-test.sh" "$EXPECTED_ARCH" "$RUST_VERSION" "$NATIVE_ROOT"

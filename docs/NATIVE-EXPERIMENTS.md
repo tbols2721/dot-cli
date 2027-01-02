@@ -184,29 +184,69 @@ describe the compiler provenance limitation, configured isolation,
 ephemeral binary hashes and remaining gates. Main retains the source
 without the experiment workflow; it does not execute this compiler.
 
-## Proposed separate native CI and release gate (not implemented here)
+## Separate native CI and release gate
 
-Keep the required Python `offline` check and exact source secret scan
-unchanged. A future independently reviewed native workflow should:
-- Use separate trusted native x86-64 and ARM64 hosted Linux runners, pinned
-  checkout and toolchain setup, read-only token, no identity/signing/provider
-  secrets. Verify actual target architecture/compiler versions.
-- Acquire checksum-locked Rust dependencies in a separate setup step and
-  test/build offline with locked resolution; check RustSec/OSV advisories
-  and licensing. No new third-party code or package build execution on the
-  owner computer. For C/C++ install authenticated distribution development
-  packages only in disposable build runners; record actual package versions
-  and verify warning-as-error/hardened link options and separate sanitizers.
-- Execute exact shared Python↔native and all native↔native conformance
-  on each runner, and the Rust source tests. Fail on an absent native
-  binary, unverified architecture, error or skipped required test.
-- Keep Blood's distinct dependency/toolchain gate honest; an in-memory
-  state model or compiler probe must not be counted as a completed native
-  inbox implementation.
-- No artifact publication before precise versioning, reproducible packaging,
-  dependency/license review, checksums, user installation instructions, and
-  separately authorized release steps. No automatic email, credential
-  access, live provider calls or user data in any CI gate.
+The proposed [native workflow](../.github/workflows/native-linux.yml) and
+[actual executable test driver](../tools/native-linux-test.sh) are separate
+from the existing required Python `offline` check. At introduction this is
+not a required branch context: both native jobs must run successfully on
+the exact reviewed revision before maintainers consider making them
+required. Hosted results are not implied by the workflow source.
+
+- Jobs are named `native-linux (x86_64)` and `native-linux (aarch64)`, using
+  actual GitHub-hosted `ubuntu-24.04` and `ubuntu-24.04-arm` runners,
+  push to main and ordinary pull request only, 25-minute limit,
+  independent outcomes, read-only content access, pinned checkout with
+  credential persistence disabled. No self-hosted runner, secrets, live
+  assistant, mailbox, automatic send, artifact upload or publication.
+  Each logs the actual checkout SHA and validates the runner ISA.
+- Install C/C++ toolchain, Jansson, OpenSSL development headers and
+  binutils using the runner's authenticated Ubuntu apt repositories.
+  Log exact package/toolchain versions; this is not a reproducible
+  distribution snapshot or a claim of locked system library bytes.
+  Use the runner's Rustup and the fixed official Rust 1.100.1 toolchain,
+  not the moving default. No host install on an owner's computer.
+- Create a private temporary tracked-source snapshot and isolated Cargo
+  cache, target, home and log directories. Acquire lockfile-pinned Rust
+  dependencies in the setup phase; subsequent Cargo test/build has
+  `--locked --offline` and no shared cache. Build/test is launched with
+  a minimal explicit environment. Cargo offline mode is not an OS
+  network sandbox or a dependency-code audit. Registry/advisory and
+  license review remain release gates.
+- Build the actual optimized Rust, C, C++ and assembly/C executables.
+  Check native ELF identity on all binaries (expected ELF64 ET_DYN,
+  machine value) and full existing C-family ELF policy for C, C++ and
+  assembly/C; Rust does not link against the C-family Jansson policy.
+  Record binary SHA-256, not reproducible cross-run equality.
+- Run Rust's two actual unit tests, the three-group assembly decision
+  test including its 40,960 bounded triples, and the actual separately
+  linked refusing adapter test. Run the common eight-group protocol
+  test for each of the ten unique pairs among Python, Rust, C, C++ and
+  assembly/C, including both directions inside each pair: 80 test
+  groups per native architecture. Require actual expected test counts
+  and exact success, no skipped groups. No production process or
+  real user inbox.
+- Run the nine-group extended hardening harness on both normal C and
+  C++ binaries; separately instrument C, C++ and the assembly C adapter
+  with ASan/UBSan and no sanitizer recovery, check actual native ELF
+  and linked sanitizer runtimes, then repeat four common-pair suites
+  and the two C/C++ extended suites. This does not instrument the
+  assembly leaf or assert Rust extended parser parity. Neither the
+  Blood finite model nor selected-mail is included in this native
+  local-protocol gate; the Python `offline` check covers local mail
+  fixture tests, not live transport.
+- Any failed compiler, missing binary, unexpected architecture, test
+  count, fixture assertion or sanitizer result fails the corresponding
+  job. Do not bypass or retry blindly. Packaging, dependency/license
+  review, checksums, real installation and separate release authorization
+  remain subsequent gates. No auto-release follows a green result.
+
+Source for available public labels:
+[GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+and [runner images](https://github.com/actions/runner-images).
+Rust version is listed in the
+[official Rust release announcements](https://blog.rust-lang.org/releases/).
+See [Cargo locked/offline fetch semantics](https://doc.rust-lang.org/cargo/commands/cargo-fetch.html).
 
 Primary sources: Linux [openat](https://man7.org/linux/man-pages/man2/openat.2.html)
 and [flock](https://man7.org/linux/man-pages/man2/flock.2.html), Rust
