@@ -41,11 +41,13 @@ in [preparation](../prototypes/rust/MAIL-PREPARE.md),
 [Sent](../prototypes/rust/MAIL-SENT.md) and [reply](../prototypes/rust/MAIL-REPLY.md).
 The C preparation stage runs [mail_c_prepare.py](../conformance/mail_c_prepare.py)
 with either Python or Rust as the full reference. Eleven groups verify
-actual C draft/prepare/export/deny/compose/show/follow, strict readback
-of explicit reference-created bindings/replies, and refused unsupported
-selected import actions. This is not the full cross-client mail suite;
-selected RFC parsing in C remains a separate gate. See
-[C scope](../prototypes/c/MAIL-PREPARE.md). Another full candidate
+actual C draft/prepare/export/deny/compose/show/follow and strict readback.
+A separate twelve-group [mail_c_sent.py](../conformance/mail_c_sent.py)
+suite tests native selected-Sent inspection and confirmed binding against
+both Python and Rust. These are not the full cross-client mail suite;
+selected RFC reply parsing remains a separate C gate. See
+[C preparation](../prototypes/c/MAIL-PREPARE.md) and
+[C Sent scope](../prototypes/c/MAIL-SENT.md). Another full candidate
 must implement its own local state machine, storage, canonical records,
 consent and correlation. A narrowly shared, vetted, bounded RFC/MIME parser
 may be separately reviewed; it must not access the outbox or send mail or

@@ -87,6 +87,8 @@ run_count rust-mail-prepare 8 python3 -B conformance/mail_prepare.py --reference
 run_count rust-mail-full-local 8 python3 -B conformance/mail_protocol.py --reference "$reference" --candidate "$rust"
 run_count c-mail-prepare 11 python3 -B conformance/mail_c_prepare.py --reference "$reference" --candidate "$c"
 run_count rust-c-mail-prepare 11 python3 -B conformance/mail_c_prepare.py --reference "$rust" --candidate "$c"
+run_count c-selected-sent 12 python3 -B conformance/mail_c_sent.py --reference "$reference" --candidate "$c"
+run_count rust-c-selected-sent 12 python3 -B conformance/mail_c_sent.py --reference "$rust" --candidate "$c"
 run_count assembly-core 3 python3 -B prototypes/assembly/test_decision.py prototypes/assembly/decision-test.so -v
 python3 -B prototypes/assembly/test_adapter_gate.py "$reference" "$src/prototypes/assembly/reject-probe"
 
@@ -131,5 +133,6 @@ pair c-cpp-sanitized "$san/c" "$san/cpp"
 pair python-assembly-sanitized "$reference" "$san/assembly"
 extended c-sanitized-extended "$san/c" "$san/cpp"
 run_count c-mail-prepare-sanitized 11 python3 -B conformance/mail_c_prepare.py --reference "$reference" --candidate "$san/c"
+run_count c-selected-sent-sanitized 12 python3 -B conformance/mail_c_sent.py --reference "$reference" --candidate "$san/c"
 extended cpp-sanitized-extended "$san/cpp" "$san/c"
-printf '\nPASS %s: 10 real pair groups (8 tests each), C/C++ hardening, Rust full local-file mail, C scoped preparation (Python/Rust and sanitizer), assembly core/reject, and sanitizer suites.\n' "$arch"
+printf '\nPASS %s: 10 real pair groups (8 tests each), C/C++ hardening, Rust full local-file mail, C scoped preparation/selected-Sent (Python/Rust and sanitizer), assembly core/reject, and sanitizer suites.\n' "$arch"

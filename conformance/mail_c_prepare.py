@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scoped C preparation/readback; reference alone performs selected file intake."""
+"""Scoped C preparation/readback; selected-file fixture intake uses full reference here."""
 import argparse
 import concurrent.futures
 import fcntl
@@ -43,16 +43,18 @@ class CPreparationContract(unittest.TestCase):
         help_result=subprocess.run([str(m.CAND),"mail","--help"],capture_output=True,cwd=self.root,
                                    env=self.environment(),timeout=10)
         self.assertEqual(help_result.returncode,0);self.assertEqual(help_result.stderr,b"")
-        self.assertIn(b"Selected Sent/reply inspection and import are not implemented",help_result.stdout)
+        self.assertIn(b"Selected reply inspection and import are not implemented",help_result.stdout)
         caps=self.call(m.CAND,"capabilities")
         self.assertIs(caps["prepare_rfc5322"],True)
-        for key in ("selected_reply_import","selected_sent_binding","mail_client_invocation",
+        self.assertIs(caps["selected_sent_binding"],True)
+        for key in ("selected_reply_import","mail_client_invocation",
                     "mailbox_access","email_transport","automatic_send","direct_dot_api"):
             self.assertIs(caps[key],False)
         p=self.prepare(self.draft(m.CAND),m.CAND);rid=p["id"];before=self.inventory()
-        for action in ("inspect-sent","bind-sent","inspect-reply","import-reply","send","login"):
+        for action in ("inspect-reply","import-reply","send","login"):
             self.call(m.CAND,action,rid,body=m.selected(p),code=1)
-        for args in (("prepare",rid,"--request-digest",p["request_digest"],"--confirm","--confirm"),
+        for args in (("bind-sent",rid,"--source-digest",m.digest(m.selected(p,sent=True))),
+                     ("prepare",rid,"--request-digest",p["request_digest"],"--confirm","--confirm"),
                      ("prepare",rid,"--request-digest",p["request_digest"],"--request-digest",p["request_digest"],"--confirm"),
                      ("compose",rid,"--confirm"),("follow",rid,"--seconds","0","--seconds","1"),
                      ("draft","--from",m.OWNER,"--to",m.DOT,"--to",m.DOT)):

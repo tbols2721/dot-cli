@@ -79,10 +79,12 @@ published binary or remote service claim follows from this local evidence.
 ## Native C preparation and future selected-mail helper boundary
 
 The [actual prepared-request stage](MAIL-PREPARE.md) implements native
-draft preparation and exact export using existing audited primitives.
-It validates canonical selected binding/reply records when read but never
-parses raw selected RFC messages. The following separately proposed helper
-boundary remains unimplemented for selected intake; no full C mail claim.
+draft preparation and exact export using existing audited primitives. The
+[native selected-Sent stage](MAIL-SENT.md) independently parses the narrow
+plain-text subset and imports immutable bindings. It validates canonical
+reply records when read but never parses raw selected RFC replies. The
+following proposed helper boundary remains separate and unimplemented
+for selected reply intake; no full C mail claim.
 
 Do not reimplement RFC 5322/MIME and sensitive mail-state rules separately
 in four languages. The planned selected-mail contract (separate design, not part of this

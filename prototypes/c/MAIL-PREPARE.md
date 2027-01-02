@@ -1,5 +1,9 @@
 # Native C prepared-request stage
 
+Historical preparation-only milestone at protected main `3e1da4d`; for
+current capability and selected-Sent commands see [MAIL-SENT.md](MAIL-SENT.md).
+The command limits below describe the earlier review and test scope.
+
 This independent C17 implementation supports only the prepared-request
 and validated local readback part of the [version-one local mail-file
 protocol](../../docs/MAIL-ADAPTER.md). No selected RFC Sent/reply parser,
