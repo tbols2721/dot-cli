@@ -13,6 +13,18 @@ Two interoperability probes are separate: schema generation inventories document
 
 [Offline CLI and interoperability checks](.github/workflows/probes.yml) runs on main push and PR. Required strict context `offline` on Ubuntu 24.04 (10 min); main requires PR and resolved reviews. It executes `python3 -B -m unittest discover -s tests -v`, including synthetic real-process local handoff, correlation, duplicate/denial, malformed input and path boundary cases, then the exact tracked-source scan. All external Actions in these workflow definitions use full commit SHA pins. Checkout disables credential persistence; default workflow scope is contents read. The secret scan downloads Gitleaks 8.30.1 over HTTPS, validates the fixed SHA-256 archive checksum before extracting the executable, scans a Git archive of the exact tracked tree, and redacts findings completely. No uploaded artifacts, dependency auditor or separate SAST job is configured. Standard-library-only Python has no external lockfile; adding a dependency requires a reviewed lock and security coverage change.
 
+## Native research experiment boundary
+
+The Rust, C and C++ experiments are separate source-only implementations of
+the reviewed local manual protocol. The existing required `offline` job
+still runs the Python and probe tests plus exact tracked-source secret
+scan. It does **not** establish native build, conformance, sanitizer, ARM64
+or package-release success. Read [native experiment evidence and proposed
+separate CI matrix](docs/NATIVE-EXPERIMENTS.md) before changing the workflow.
+Do not silently substitute fixture-only or skipped native jobs for passed
+checks. There are no signing credentials, live mailbox tests, or native
+publication workflows in this experiment.
+
 ## Local reproduction
 
 ```sh

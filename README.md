@@ -100,6 +100,15 @@ the exchange in ChatGPT. Request and response contents **are stored** in mode
 0600 files after consent, unlike the metadata-only mock. Do not use them for
 secrets or personal conversations.
 
+## Native-language research experiments
+
+The original Python CLI remains the reference. Independent Rust, C17 and
+C++20 prototypes implement the same **local manual** wire protocol, not
+a direct or automatic messaging API. See [common conformance, native
+measurements and tradeoffs](docs/NATIVE-EXPERIMENTS.md). These are source
+experiments, not released replacement clients. A separate experimental
+Blood investigation remains subject to its compiler and syscall safety gate.
+
 ## Interoperability probes (available)
 
 Python 3.11+; no third-party package installation required.

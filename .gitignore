@@ -18,3 +18,4 @@ __pycache__/
 /prototypes/c/dot-cli-c-sanitize
 /prototypes/cpp/dot-cli-cpp
 /prototypes/cpp/dot-cli-cpp-sanitize
+/prototypes/rust/target/
