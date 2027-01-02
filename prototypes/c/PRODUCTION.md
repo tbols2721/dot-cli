@@ -76,7 +76,13 @@ cover tested code and fixtures, not an exhaustive race or security proof.
 Integrated CI and release acceptance remain required. No main merge,
 published binary or remote service claim follows from this local evidence.
 
-## Shared selected-mail helper boundary (proposed, not implemented)
+## Native C preparation and future selected-mail helper boundary
+
+The [actual prepared-request stage](MAIL-PREPARE.md) implements native
+draft preparation and exact export using existing audited primitives.
+It validates canonical selected binding/reply records when read but never
+parses raw selected RFC messages. The following separately proposed helper
+boundary remains unimplemented for selected intake; no full C mail claim.
 
 Do not reimplement RFC 5322/MIME and sensitive mail-state rules separately
 in four languages. The planned selected-mail contract (separate design, not part of this

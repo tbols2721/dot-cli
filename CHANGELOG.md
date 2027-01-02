@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add native C prepared-request review, consent, exact RFC export and
+  validated local readback/follow. Selected Sent and reply intake remain
+  unsupported in C; Python/Rust can create those explicit local records.
+  Add normal and sanitized C preparation conformance on both architectures.
+
 - Complete the bounded native Rust local mail-file lifecycle: reviewed draft,
   confirmed preparation, exact RFC export, compose, denial and local follow.
   Run the unchanged full cross-client local-mail contract and preparation

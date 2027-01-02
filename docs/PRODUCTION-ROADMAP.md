@@ -8,7 +8,9 @@ assembly decision cores with a C primitive adapter are now retained in
 main at c77ab68; see [actual native evidence](../prototypes/assembly/README.md).
 Rust additionally implements the bounded local mail-file lifecycle; [full
 local-contract tests and stricter refusals](../prototypes/rust/MAIL-PREPARE.md)
-are distinct from live delivery. No installable native package or transport parity follows. No one may substitute a
+are distinct from live delivery. C additionally has a bounded
+[native prepared-request/readback stage](../prototypes/c/MAIL-PREPARE.md),
+with selected RFC intake still explicitly unsupported. No installable native package or transport parity follows. No one may substitute a
 demo, skipped test or language wrapper for claimed complete functionality.
 
 ## Scope and decision records

@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdbool.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -391,9 +392,12 @@ static bool output(FILE *stream,json_t *record){
     if(!data)return false;
     bool ok=fwrite(data,1,n,stream)==n&&fflush(stream)==0;free(data);return ok;
 }
+#include "dot_mail_prepare.inc"
+
 int main(int argc,char **argv){
     (void)umask(0077);
     int i=1;bool machine=i<argc&&!strcmp(argv[i],"--json");if(machine)i++;
+    if(i<argc&&!strcmp(argv[i],"mail"))return mail_entry(argc,argv,i+1,machine);
     struct args a={0};json_t *body=NULL,*res=NULL;int rc=1;
     if(i+1==argc&&!strcmp(argv[i],"capabilities"))res=capabilities();
     else if(parse(argc,argv,i,&a)){
