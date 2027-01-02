@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add native Rust selected-reply inspection and confirmed import after explicit
+  prepared request or provider-assigned Sent binding; retain exact Python
+  canonical record interoperability, strict correlation and opaque HTML
+  alternatives. No mailbox access, sending or authenticated provenance.
+
 - Add native Rust selected-Sent inspection, binding and status interoperability
   with Python-prepared requests. No automatic mail access, sending, or provider
   authentication; draft/prepare/export/reply remain Python in this stage.

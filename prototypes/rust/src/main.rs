@@ -323,12 +323,12 @@ fn main() -> ExitCode {
         Ok(raw) => {
             if raw == ["mail", "--help"] {
                 println!(
-                    "Selected Sent binding only (Python creates/prepares requests and imports replies). Usage: dot-cli-rust [--json] mail capabilities | mail --outbox ABSOLUTE_DIRECTORY show ID | inspect-sent ID | bind-sent ID --source-digest HEX --confirm. Selected .eml bytes on stdin; no send or mailbox access."
+                    "Selected Sent binding and selected reply import (Python creates/prepares requests). Usage: dot-cli-rust [--json] mail capabilities | mail --outbox ABSOLUTE_DIRECTORY show ID | inspect-sent ID | bind-sent ID --source-digest HEX --confirm | inspect-reply ID | import-reply ID --source-digest HEX --confirm. Selected .eml bytes on stdin; no send or mailbox access."
                 );
                 return ExitCode::SUCCESS;
             }
             if raw == ["--help"] || raw == ["-h"] || raw == ["local", "--help"] {
-                println!("dot-cli-rust: local manual handoff and selected Sent binding; Python owns draft/prepare/reply and the mock.
+                println!("dot-cli-rust: local manual handoff, selected Sent binding and selected reply import; Python owns mail draft/prepare and the mock.
 \
                           Usage: dot-cli-rust [--json] capabilities
 \

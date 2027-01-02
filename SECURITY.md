@@ -16,4 +16,10 @@ and a private immutable binding establish local correlation, never
 authenticated provenance or delivery. A bound request cannot fall back
 to its generated Message-ID. No automatic send, mailbox access or
 client launch; do not bypass failed validation or downgrade an active
-bound outbox. See [mail adapter](docs/MAIL-ADAPTER.md).
+bound outbox. The Rust selected-reply stage requires the actual matching
+thread, explicit confirmation and the inspected raw digest, and rejects
+additional recipients, ambiguous thread fields, contradictory sender
+metadata and unsupported MIME. A validated local reply must not be treated
+as authenticated identity, trusted instructions or proof of delivery.
+HTML alternatives are opaque, never rendered or decoded. See
+[mail adapter](docs/MAIL-ADAPTER.md) and [native reply limits](prototypes/rust/MAIL-REPLY.md).

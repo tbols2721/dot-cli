@@ -1,4 +1,4 @@
-//! Bounded selected Sent binding. No mail transport or provider authentication.
+//! Bounded selected Sent binding and reply import. No mail transport or provider authentication.
 //! This is a native, deliberately restricted counterpart to Python mail.py.
 use crate::{
     protocol::{self, LIMIT, Result, body, canonical, check_id, digest, hex, is_hex, shape},
@@ -28,7 +28,7 @@ fn capabilities() -> Value {
     // Never imply the entire Python mail surface is implemented.
     for (k, v) in [
         ("prepare_rfc5322", false),
-        ("selected_reply_import", false),
+        ("selected_reply_import", true),
         ("selected_sent_binding", true),
         ("mail_client_invocation", false),
         ("email_transport", false),
@@ -549,7 +549,14 @@ fn address(s: &str) -> Result<String> {
     }
     mailbox(s)
 }
-fn mime_body(h: &Headers, payload: &[u8]) -> Result<String> {
+// Exact supported MIME types and a single optional parameter. A multipart
+// boundary is data, not a regex or shell token; matching is byte-exact.
+struct Mime {
+    kind: String,
+    param: Option<(String, String)>,
+    cte: String,
+}
+fn mime(h: &Headers) -> Result<Mime> {
     for k in ["content-disposition", "content-id", "content-location"] {
         if h.contains_key(k) {
             return Err(ERROR);
@@ -558,40 +565,52 @@ fn mime_body(h: &Headers, payload: &[u8]) -> Result<String> {
     if single(h, "mime-version", false)?.is_some_and(|v| v != "1.0") {
         return Err(ERROR);
     }
-    let mut charset = "us-ascii".to_owned();
-    if let Some(content) = single(h, "content-type", false)? {
-        let mut parts = content.split(';');
-        if !parts
-            .next()
-            .ok_or(ERROR)?
-            .trim()
-            .eq_ignore_ascii_case("text/plain")
-        {
-            return Err(ERROR);
-        }
-        if let Some(param) = parts.next() {
-            let (key, value) = param.split_once('=').ok_or(ERROR)?;
-            if !key.trim().eq_ignore_ascii_case("charset") {
+    let content = single(h, "content-type", false)?.unwrap_or("text/plain");
+    let mut parts = content.split(';');
+    let kind = parts.next().ok_or(ERROR)?.trim().to_ascii_lowercase();
+    let param = if let Some(param) = parts.next() {
+        let (key, value) = param.split_once('=').ok_or(ERROR)?;
+        let v = value.trim();
+        let v = if let Some(v) = v.strip_prefix('"') {
+            v.strip_suffix('"').ok_or(ERROR)?
+        } else {
+            // RFC 2045 token syntax: unquoted tspecials are not valid
+            // parameter values. Quoted supported boundaries are checked
+            // separately; no comments, escapes, or encoded parameters.
+            if v.is_empty()
+                || v.bytes()
+                    .any(|b| b <= 32 || b >= 127 || br#"()<>@,;:\"/[]?="#.contains(&b))
+            {
                 return Err(ERROR);
             }
-            let v = value.trim();
-            let v = if let Some(v) = v.strip_prefix('"') {
-                v.strip_suffix('"').ok_or(ERROR)?
-            } else {
-                v
-            };
-            charset = v.to_ascii_lowercase();
-        }
-        if parts.next().is_some() {
-            return Err(ERROR);
-        }
-    }
-    if !matches!(charset.as_str(), "utf-8" | "us-ascii") {
+            v
+        };
+        Some((key.trim().to_ascii_lowercase(), v.to_string()))
+    } else {
+        None
+    };
+    if parts.next().is_some() {
         return Err(ERROR);
     }
     let cte = single(h, "content-transfer-encoding", false)?
         .unwrap_or("7bit")
         .to_ascii_lowercase();
+    Ok(Mime { kind, param, cte })
+}
+fn charset(m: &Mime) -> Result<String> {
+    let charset = match m.param.as_ref() {
+        None => "us-ascii".to_string(),
+        Some((k, v)) if k == "charset" => v.to_ascii_lowercase(),
+        _ => return Err(ERROR),
+    };
+    if !matches!(charset.as_str(), "utf-8" | "us-ascii") {
+        return Err(ERROR);
+    }
+    Ok(charset)
+}
+fn decoded_text(m: &Mime, payload: &[u8]) -> Result<String> {
+    let charset = charset(m)?;
+    let cte = &m.cte;
     let bytes = match cte.as_str() {
         "base64" => b64_decode(payload)?,
         "quoted-printable" => qp_decode(payload)?,
@@ -605,6 +624,168 @@ fn mime_body(h: &Headers, payload: &[u8]) -> Result<String> {
     let s = String::from_utf8(bytes).map_err(|_| ERROR)?;
     mail_body(&s)?;
     Ok(s)
+}
+fn mime_body(h: &Headers, payload: &[u8]) -> Result<String> {
+    let m = mime(h)?;
+    if m.kind != "text/plain" {
+        return Err(ERROR);
+    }
+    decoded_text(&m, payload)
+}
+fn reply_body(h: &Headers, payload: &[u8]) -> Result<String> {
+    let m = mime(h)?;
+    if m.kind == "text/plain" {
+        return decoded_text(&m, payload);
+    }
+    let Some((key, boundary)) = m.param.as_ref() else {
+        return Err(ERROR);
+    };
+    if m.kind != "multipart/alternative"
+        || m.cte != "7bit"
+        || key != "boundary"
+        || boundary.is_empty()
+        || boundary.len() > 70
+        || !boundary
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"'()+_,./:=?-".contains(&b))
+    {
+        return Err(ERROR);
+    }
+    let delimiter = format!("--{boundary}");
+    let ending = format!("{delimiter}--");
+    // A finite state traversal, exactly two parts; no recursive MIME, no
+    // non-whitespace preamble/epilogue or extra boundary after closing.
+    let mut parts = Vec::with_capacity(2);
+    let mut current: Option<Vec<u8>> = None;
+    let mut closed = false;
+    for line in payload.split(|b| *b == b'\n') {
+        if line == delimiter.as_bytes() || line == ending.as_bytes() {
+            if closed {
+                return Err(ERROR);
+            }
+            if let Some(part) = current.take() {
+                if parts.len() == 2 {
+                    return Err(ERROR);
+                }
+                parts.push(part);
+            }
+            if line == ending.as_bytes() {
+                closed = true;
+            } else {
+                current = Some(Vec::new());
+            }
+        } else if let Some(part) = current.as_mut() {
+            if !part.is_empty() {
+                part.push(b'\n');
+            }
+            // Empty initial line would otherwise disappear when joined.
+            // Every part must start with an actual header.
+            if part.is_empty() && line.is_empty() {
+                return Err(ERROR);
+            }
+            part.extend_from_slice(line);
+        } else if line.iter().any(|b| !b.is_ascii_whitespace()) {
+            return Err(ERROR);
+        }
+    }
+    if !closed || parts.len() != 2 {
+        return Err(ERROR);
+    }
+    let mut plain = None;
+    let mut html = false;
+    for part in parts {
+        let (headers, body) = headers(&part)?;
+        if headers.keys().any(|k| {
+            !matches!(
+                k.as_str(),
+                "content-type" | "content-transfer-encoding" | "mime-version"
+            )
+        }) {
+            return Err(ERROR);
+        }
+        let item = mime(&headers)?;
+        charset(&item)?;
+        if item.kind == "text/plain" && plain.is_none() {
+            plain = Some(decoded_text(&item, body)?);
+        } else if item.kind == "text/html"
+            && !html
+            && matches!(
+                item.cte.as_str(),
+                "7bit" | "8bit" | "base64" | "quoted-printable"
+            )
+        {
+            // Never decode, display, interpret, or persist the HTML part.
+            // Raw forbidden C0/DEL bytes are still refused. Encoded HTML
+            // remains opaque and is not claimed to be validated content.
+            if body
+                .iter()
+                .any(|b| (*b < 32 && !matches!(b, b'\t' | b'\n')) || *b == 127)
+            {
+                return Err(ERROR);
+            }
+            html = true;
+        } else {
+            return Err(ERROR);
+        }
+    }
+    if !html {
+        return Err(ERROR);
+    }
+    plain.ok_or(ERROR)
+}
+fn reply_thread(state: &MailState, id: &str) -> Result<String> {
+    if state.prepared.is_none() {
+        return Err(ERROR);
+    }
+    match &state.binding {
+        Some(binding) => Ok(field(binding, "message_id")?.to_owned()),
+        None => Ok(outbound_id(id)),
+    }
+}
+fn parse_reply(state: &MailState, id: &str, raw: &[u8]) -> Result<Value> {
+    let expected = reply_thread(state, id)?;
+    let wire = wire(raw)?;
+    let (h, payload) = headers(&wire)?;
+    // Python permits opaque References/Sender/Reply-To; this native subset
+    // refuses contradictions and ambiguous thread/recipient variants.
+    if h.keys()
+        .any(|k| matches!(k.as_str(), "cc" | "bcc") || k.starts_with("resent-"))
+    {
+        return Err(ERROR);
+    }
+    let from = field(&state.draft, "to")?;
+    let to = field(&state.draft, "from")?;
+    if address(need(&h, "from")?)? != from
+        || address(need(&h, "to")?)? != to
+        || need(&h, "subject")? != format!("Re: {}", subject(id))
+        || message_id(need(&h, "in-reply-to")?)? != expected
+    {
+        return Err(ERROR);
+    }
+    if single(&h, "references", false)?.is_some_and(|v| v != expected) {
+        return Err(ERROR);
+    }
+    for k in ["sender", "reply-to"] {
+        match single(&h, k, false)? {
+            Some(s) if address(s)? != from => return Err(ERROR),
+            _ => {}
+        }
+    }
+    let mid = message_id(need(&h, "message-id")?)?;
+    if mid == expected
+        || mid == outbound_id(id)
+        || mid.to_ascii_lowercase().ends_with("@dot-cli.invalid>")
+    {
+        return Err(ERROR);
+    }
+    let selected = reply_body(&h, payload)?;
+    let mut record = json!({"schema":1,"id":id,"kind":"mail-reply",
+        "request_digest":state.draft["digest"],"message_id":mid,
+        "source_digest":hash(raw),"body_digest":hash(selected.as_bytes()),"body":selected});
+    if state.binding.is_some() {
+        record["request_message_id"] = json!(expected);
+    }
+    Ok(record)
 }
 fn parse_sent(state: &MailState, id: &str, raw: &[u8]) -> Result<Value> {
     let p = state.prepared.as_ref().ok_or(ERROR)?;
@@ -671,18 +852,20 @@ pub fn execute(input: &[String]) -> Result<Value> {
     let action = input[3].as_str();
     let id = &input[4];
     check_id(id)?;
-    if !matches!(action, "show" | "inspect-sent" | "bind-sent") {
+    if !matches!(
+        action,
+        "show" | "inspect-sent" | "bind-sent" | "inspect-reply" | "import-reply"
+    ) {
         return Err(ERROR);
     }
+    let write = matches!(action, "bind-sent" | "import-reply");
     let mut confirm = false;
     let mut source = None;
     let mut i = 5;
     while i < input.len() {
         match input[i].as_str() {
-            "--confirm" if action == "bind-sent" && !confirm => confirm = true,
-            "--source-digest"
-                if action == "bind-sent" && source.is_none() && i + 1 < input.len() =>
-            {
+            "--confirm" if write && !confirm => confirm = true,
+            "--source-digest" if write && source.is_none() && i + 1 < input.len() => {
                 i += 1;
                 if !is_hex(&input[i], 64) {
                     return Err(ERROR);
@@ -693,7 +876,7 @@ pub fn execute(input: &[String]) -> Result<Value> {
         }
         i += 1;
     }
-    if action == "bind-sent" && (!confirm || source.is_none()) {
+    if write && (!confirm || source.is_none()) {
         return Err("Explicit --confirm and source digest required. Nothing written.");
     }
     let raw = if action == "show" {
@@ -704,6 +887,31 @@ pub fn execute(input: &[String]) -> Result<Value> {
     let inbox = Inbox::open(&input[2], false)?;
     let mut state = MailState::load(&inbox, id)?;
     if action == "show" {
+        return Ok(state.status(id));
+    }
+    if matches!(action, "inspect-reply" | "import-reply") {
+        let candidate = parse_reply(&state, id, raw.as_deref().ok_or(ERROR)?)?;
+        if state.reply.as_ref().is_some_and(|r| r != &candidate) {
+            return Err(ERROR);
+        }
+        if action == "inspect-reply" {
+            let mut v = base("selected_reply_preview");
+            v["id"] = json!(id);
+            v["request_digest"] = state.draft["digest"].clone();
+            v["source_digest"] = candidate["source_digest"].clone();
+            v["body_digest"] = candidate["body_digest"].clone();
+            v["reply_message_id"] = candidate["message_id"].clone();
+            v["request_message_id"] = json!(reply_thread(&state, id)?);
+            v["preview"] = candidate["body"].clone();
+            return Ok(v);
+        }
+        if source != Some(field(&candidate, "source_digest")?) {
+            return Err(ERROR);
+        }
+        if state.reply.is_none() {
+            inbox.publish(id, "mail-reply", &candidate)?;
+            state.reply = Some(candidate);
+        }
         return Ok(state.status(id));
     }
     if state.reply.is_some() && state.binding.is_none() {
@@ -778,6 +986,45 @@ mod tests {
         for x in ["a\u{1b}", "a\u{85}", "a\u{202e}", "a\rb"] {
             assert!(mail_body(x).is_err())
         }
+    }
+    #[test]
+    fn reply_mime_boundary_and_parts() {
+        let (h, payload) = headers(b"Content-Type: multipart/alternative; boundary=\"a:b\"\n\n--a:b\nContent-Type: text/plain\n\nFirst\n\n--a:b\nContent-Type: text/html\n\nIgnored\n--a:b--\n").unwrap();
+        assert_eq!(reply_body(&h, payload).unwrap(), "First\n");
+        for wire in [
+            b"Content-Type: multipart/alternative; boundary=a:b\n\n--a:b--".as_slice(),
+            b"Content-Type: multipart/alternative; boundary=x\n\n--x--",
+            b"Content-Type: multipart/alternative; boundary=x\n\n--x\n\n--x--",
+            b"Content-Type: multipart/alternative; boundary=x\n\n--x\nContent-Type: text/plain\n\na\n--x\nContent-Type: text/html\n\n\x1b\n--x--",
+        ] {
+            let (h, body) = headers(wire).unwrap();
+            assert!(reply_body(&h, body).is_err());
+        }
+    }
+    #[test]
+    fn reply_thread_and_canonical_record() {
+        let id = "00000000-0000-4000-8000-000000000000";
+        let state = MailState {
+            draft: json!({"from":"owner@example.invalid","to":"dot@example.invalid","digest":"test"}),
+            denied: None,
+            prepared: Some(json!({})),
+            reply: None,
+            binding: Some(json!({"message_id":"<bound@example.invalid>"})),
+        };
+        let raw = format!(
+            "From: dot@example.invalid\nTo: owner@example.invalid\nSubject: Re: {}\nIn-Reply-To: <bound@example.invalid>\nReferences: <bound@example.invalid>\nMessage-ID: <answer@example.invalid>\n\nAnswer.",
+            subject(id)
+        );
+        let record = parse_reply(&state, id, raw.as_bytes()).unwrap();
+        assert_eq!(record["request_message_id"], "<bound@example.invalid>");
+        assert_eq!(record["source_digest"], hash(raw.as_bytes()));
+        assert_eq!(record["body_digest"], hash(b"Answer."));
+        assert_eq!(record["body"], "Answer.");
+        let conflict = raw.replace(
+            "References: <bound@example.invalid>",
+            "References: <other@example.invalid>",
+        );
+        assert!(parse_reply(&state, id, conflict.as_bytes()).is_err());
     }
     #[test]
     fn address_and_header_bounds() {

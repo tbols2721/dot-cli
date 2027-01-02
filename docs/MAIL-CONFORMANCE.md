@@ -34,8 +34,13 @@ The Rust selected-Sent stage has a deliberately smaller, distinct actual
 native conformance harness, [mail_sent_binding.py](../conformance/mail_sent_binding.py).
 It reuses independent fixture/byte oracles, does not substitute for the
 full harness, and exercises Python preparation/reply with native Rust
-inspection, binding, and status. See [exact supported subset](../prototypes/rust/MAIL-SENT.md).
- A future candidate
+inspection, binding, and status. The separate selected-reply stage
+[mail_selected_reply.py](../conformance/mail_selected_reply.py) tests
+native preview, explicit confirmed import and canonical readback in both
+directions after Python preparation and optional provider-assigned binding.
+See [Sent contract](../prototypes/rust/MAIL-SENT.md) and
+[reply contract](../prototypes/rust/MAIL-REPLY.md). Native preparation remains
+unsupported. A future full candidate
 must implement its own local state machine, storage, canonical records,
 consent and correlation. A narrowly shared, vetted, bounded RFC/MIME parser
 may be separately reviewed; it must not access the outbox or send mail or

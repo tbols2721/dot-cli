@@ -44,18 +44,24 @@ See [actual scope and limits](experiments/blood/BLOOD-POC.md).
 
 ### Scoped Rust mail tests (separate from the full mail gate)
 
-The Rust selected-Sent implementation is a separate bounded source stage.
-The existing full cross-client mail harness remains unchanged and does not
-pass on this partial candidate; its true capability flags intentionally
-report no native preparation or reply import. Use the scoped actual process
-test `python3 -B conformance/mail_sent_binding.py --reference ./dot-cli --candidate "$BIN"`
-after a locked offline native build; see [exact contract and local evidence](prototypes/rust/MAIL-SENT.md).
-The existing dual-architecture native job now invokes this eight-group
-suite on the exact staged, byte-compared single-link Rust executable and
-requires six actual Rust unit tests (the prior two plus four mail tests).
+The Rust selected-Sent and selected-reply stages remain bounded source
+implementations. The existing full cross-client mail harness is unchanged;
+native preparation remains unsupported. Use the two scoped actual process
+tests after a locked offline native build:
+
+```sh
+python3 -B conformance/mail_sent_binding.py --reference ./dot-cli --candidate "$BIN"
+python3 -B conformance/mail_selected_reply.py --reference ./dot-cli --candidate "$BIN"
+```
+
+See [Sent stage evidence](prototypes/rust/MAIL-SENT.md) and the
+[reply contract and tests](prototypes/rust/MAIL-REPLY.md).
+Each existing required dual-architecture native job runs both eight-group
+suites on the exact staged, byte-compared single-link executable and requires
+eight actual Rust units (the previous six plus two reply units).
 The existing ten local-manual pair groups, ELF/assembly and sanitizer
 checks, Python offline tests, strict context names, runner/toolchain pins
-and permissions are unchanged. The scoped suite is an additional gate
+and permissions are unchanged. The scoped suites are additional gates
 inside each existing native context, not a new context. Hosted success for
 this new source requires actual protected PR/main runs; no prior local
 result substitutes. No release, signing, secrets or live mail workflow
